@@ -28,7 +28,7 @@ VARIABLES = [
     (re.compile(r"\$\{USER\}|\$USER\b"), os.path.basename(HOME)),
     (re.compile(r"(?<![\w/.~-])~(?=/|$|[\s'\"`:;,)\]}])"), HOME),
 ]
-HOME_HINT = re.compile(r"\bHOME\b|home\(|homedir|expanduser|Path\.home")
+HOME_HINT = re.compile(r"\bHOME\b(?!=)|home\(|homedir|expanduser|Path\.home")
 QUOTED = re.compile(r'("""|\'\'\')[\s\S]*?\1|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`')
 SHELL_QUOTE = re.compile(r"\bqx\W|%x\W")
 ARITHMETIC = re.compile(r"[\d)\]]\s+\*{1,2}\s+[\w(\[]|\w\s+\*{1,2}\s+[\d(\[]")
@@ -49,6 +49,13 @@ RECURSIVE_FLAG = {"grep": "rR", "egrep": "rR", "fgrep": "rR", "ls": "R", "cp": "
                   "chflags": "R", "xattr": "r", "rm": "rR", "scp": "r"}
 SAFE_COPY = re.compile(r"^\s*cp(?: +[\w@%+,./~-]+)+\s*$")
 PATH_KEYS = {"file_path", "notebook_path", "path"}
+# names no protected path, so a call quoting a refusal is not refused for it
+PROTECTED_NOTE = "A protected folder is the home Downloads or Documents folder, or a Read deny rule in the user settings.json."
+
+
+def named(folder):
+    """FOLDER as words, never as a path, so quoting the refusal names no protected path."""
+    return f"the {os.path.basename(folder.rstrip('/'))} folder"
 
 
 def folders():
@@ -236,12 +243,19 @@ def ansi(match):
         return shlex.quote(match.group(1))
 
 
+def unquote_word(match):
+    """A quoted single word such as `"bash"` without its quotes, since it may name a program; quoted prose as a space,
+    since a shell name inside it, as in `'def sh()'`, runs nothing."""
+    inner = match.group(0)[1:-1]
+    return inner if re.fullmatch(r"[\w./-]+", inner) else " "
+
+
 def scans(command, bases, protected):
     """The protected folder a recursive command in COMMAND reaches by scanning a folder above it, read from each base
     folder the command starts in or moves to, else None."""
     chunks = parse(command)[0]
     shell = any(os.path.basename(w) in SHELL_INPUT and (os.path.basename(w) != "." or i < len(words) - 1)  # `source` needs a file
-                for words in (re.findall(r"[^\s<>|&;()]+", c) for c in chunks if not isinstance(c, Body))
+                for words in (re.findall(r"[^\s<>|&;()]+", QUOTED.sub(unquote_word, c)) for c in chunks if not isinstance(c, Body))
                 for i, w in enumerate(words))
     commands = []
     for chunk in chunks:
@@ -420,8 +434,8 @@ def start(args):
     for path in [cwd] + [os.path.join(cwd, os.path.expanduser(a)) for a in named if a and not a.startswith("-")]:
         hit = (path == cwd or os.path.isdir(path)) and inside(path, protected)
         if hit:
-            print(f"refuse-downloads: Claude Code does not start with {hit}, a protected folder, as its folder or an "
-                  f"added one: start it elsewhere. A protected folder is ~/Downloads or a Read deny rule in {SETTINGS}.", file=sys.stderr)
+            print(f"refuse-downloads: Claude Code does not start with {named(hit)}, a protected folder, as its folder or an "
+                  f"added one: start it elsewhere. {PROTECTED_NOTE}", file=sys.stderr)
             return 2
     return 0
 
@@ -434,14 +448,13 @@ def main():
     cwd = event.get("cwd") or os.getcwd()
     hit = inside(cwd, protected)
     if hit:
-        reason = f"this session works in {hit}, a protected folder: start Claude in another folder"
+        reason = f"this session works in {named(hit)}, a protected folder: start Claude in another folder"
     else:
         hit = check_tool(event.get("tool_name") or "", event.get("tool_input"), cwd, protected)
-        reason = f"this call reaches {hit}, a protected folder: name a path outside it, and scan no folder above it"
-    if not hit:
-        return 0
-    print(f"refuse-downloads: {reason}. A protected folder is ~/Downloads or a Read deny rule in {SETTINGS}; "
-          "Claude never reads, lists, changes or works in it.", file=sys.stderr)
+        if not hit:
+            return 0
+        reason = f"this call reaches {named(hit)}, a protected folder: name a path outside it, and scan no folder above it"
+    print(f"refuse-downloads: {reason}. {PROTECTED_NOTE} Claude never reads, lists, changes or works in it.", file=sys.stderr)
     return 2
 
 
