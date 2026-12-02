@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stop hook: block a final reply that hands the owner a command to run (a `! <command>` line, or "run `x`" beside a
 code span) when no tool call of the turn was refused, since a tool the session holds can run it. The block repeats once
-at most: a second stop (`stop_hook_active`), a refusal earlier in the turn, or any error passes. A match passes when its own
+at most: a second stop (`stop_hook_active`), a refusal earlier in the turn, a compaction inside it included, or any error passes. A match passes when its own
 sentence only reports a run, done or not done: it ends in a past tense or a copula and
 holds no request or question word, since another sentence that hands a command over has its own match. A sentence
 naming a code span beside a run, type or paste verb is a hand-off when it is no such report and holds a request word
@@ -41,7 +41,8 @@ def blocks(content):
 
 
 def refused_this_turn(lines):
-    """True when a tool result after the latest typed user message is an error that reads as a refusal."""
+    """True when a tool result after the latest typed user message is an error that reads as a refusal; a compaction's
+    summary is no typed message, so a refusal before it still counts."""
     refused = False
     for line in lines:
         try:
@@ -58,7 +59,7 @@ def refused_this_turn(lines):
                 refused = refused or bool(b.get("is_error") and REFUSED.search(text))
             continue
         typed = INJECTED.sub("", "".join(b.get("text", "") for b in content if isinstance(b, dict))).strip()
-        if typed and not entry.get("isMeta") and not typed.startswith("[Request interrupted"):
+        if typed and not entry.get("isMeta") and not entry.get("isCompactSummary") and not typed.startswith("[Request interrupted"):
             refused = False
     return refused
 
