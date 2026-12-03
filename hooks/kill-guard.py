@@ -201,16 +201,25 @@ def check(command):
 
 
 def main():
+    raw = sys.stdin.buffer.read()
     try:
-        command = json.load(sys.stdin)["tool_input"]["command"]
-    except (ValueError, KeyError, TypeError):
+        judge(raw)
+    except Exception as err:
+        # refusing every call on a crash would also block the edit that fixes this hook, so refuse only a kill
+        if "kill" in raw.decode("utf-8", "replace").lower():
+            deny(f"the guard crashed ({type(err).__name__}) on a command naming a kill, so it refuses the command")
+        print(f"kill-guard: warning: the guard crashed ({type(err).__name__}) and let the command run.", file=sys.stderr)
+        sys.exit(0)
+
+
+def judge(raw):
+    try:
+        command = json.loads(raw)["tool_input"]["command"]
+    except (KeyError, TypeError):
         sys.exit(0)  # no Bash command to judge
     if not isinstance(command, str) or "kill" not in command:
         sys.exit(0)
-    try:
-        reason = check(command)
-    except Exception as err:  # a crash would let the command run
-        deny(f"could not read a command naming a kill ({type(err).__name__})")
+    reason = check(command)
     if reason:
         deny(reason)
 
