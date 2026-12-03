@@ -250,13 +250,33 @@ def unquote_word(match):
     return inner if re.fullmatch(r"[\w./-]+", inner) else " "
 
 
+def shell_reads(chunks):
+    """True when a command among CHUNKS outside every heredoc body is a shell that may read a body as commands."""
+    return any(os.path.basename(w) in SHELL_INPUT and (os.path.basename(w) != "." or i < len(words) - 1)  # `source` needs a file
+               for words in (re.findall(r"[^\s<>|&;()]+", QUOTED.sub(unquote_word, c)) for c in chunks if not isinstance(c, Body))
+               for i, w in enumerate(words))
+
+
+def data_words(kept):
+    """The slash-free words, such as the `*` of `from h import *` or a word of a comment, that stand outside every quote
+    in heredoc bodies no shell reads and nowhere else: the shell expands no glob in such a body and joins no word of it to
+    a folder, so only a quoted word there, a string a program may build a path from, can name one."""
+    chunks = parse(kept)[0]
+    if shell_reads(chunks):
+        return set()
+    bodies = [c for c in chunks if isinstance(c, Body)]
+    words = lambda texts: {w for t in texts for w in SPLIT.split(t)}
+    bare = words(QUOTED.sub(" ", c) for c in bodies)
+    quoted = words(m.group(0) for c in bodies for m in QUOTED.finditer(c))
+    shell = words(c for c in chunks if not isinstance(c, Body))
+    return {w for w in bare - quoted - shell if w and "/" not in w}
+
+
 def scans(command, bases, protected):
     """The protected folder a recursive command in COMMAND reaches by scanning a folder above it, read from each base
     folder the command starts in or moves to, else None."""
     chunks = parse(command)[0]
-    shell = any(os.path.basename(w) in SHELL_INPUT and (os.path.basename(w) != "." or i < len(words) - 1)  # `source` needs a file
-                for words in (re.findall(r"[^\s<>|&;()]+", QUOTED.sub(unquote_word, c)) for c in chunks if not isinstance(c, Body))
-                for i, w in enumerate(words))
+    shell = shell_reads(chunks)
     commands = []
     for chunk in chunks:
         if not isinstance(chunk, Body):
@@ -379,7 +399,10 @@ def check_text(text, kept, command, cwd, protected):
     # of which is a number or a bracket, and in a call with no unpaired quote or `qx` or `%x` string
     arithmetic = (stars == len(ARITHMETIC.findall(bare)) == sum(1 for w in SPLIT.split(bare) if re.fullmatch(r"\*+", w))
                   and not re.search(r"[\"'`]", bare) and not SHELL_QUOTE.search(bare))
+    data = data_words(kept)
     for word in words:
+        if word in data:
+            continue
         hit = check_word(word, moves if arithmetic and re.fullmatch(r"\*+", word) else bases, protected)
         if hit:
             return hit
