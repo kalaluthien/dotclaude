@@ -37,6 +37,7 @@ ASSIGNMENT = re.compile(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=([^\s;&|)]*)")
 BARE_CD = re.compile(r"(?:^|[\s;&|(])cd\s*(?=$|[;&|)])")
 GLOB = re.compile(r"[*?\[]")
 BRACE = re.compile(r"(?<!\$)\{([^{}]*)\}")
+PROMPT_EVENT = re.compile(r'"hook_event_name"\s*:\s*"UserPromptSubmit"')
 HEREDOC = re.compile(r"<<(-?)[ \t]*(\\?)([\"']?)([\w.-]+)\3")
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 SUBSTITUTED = "\x01"
@@ -463,10 +464,29 @@ def start(args):
     return 0
 
 
+def crashed(raw, err):
+    """Refuse only a call whose raw input names a downloads-like word, since refusing every call on a crash would also
+    block the edit that fixes this hook; never block the owner's prompt."""
+    text = raw.decode("utf-8", "replace")
+    if not PROMPT_EVENT.search(text) and "download" in text.lower():
+        print(f"refuse-downloads: the guard crashed ({type(err).__name__}) on a call naming a downloads folder, so it "
+              f"refuses the call: name a path outside it.", file=sys.stderr)
+        return 2
+    print(f"refuse-downloads: warning: the guard crashed ({type(err).__name__}) and let the call run.", file=sys.stderr)
+    return 0
+
+
 def main():
     if sys.argv[1:2] == ["start"]:
         return start(sys.argv[2:])
-    event = json.load(sys.stdin)
+    raw = sys.stdin.buffer.read()
+    try:
+        return judge(json.loads(raw))
+    except Exception as err:
+        return crashed(raw, err)
+
+
+def judge(event):
     protected = folders()
     cwd = event.get("cwd") or os.getcwd()
     hit = inside(cwd, protected)

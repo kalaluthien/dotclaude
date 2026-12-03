@@ -36,6 +36,7 @@ A hook is a script Claude Code runs at a set moment; you never call it. Each one
 | --- | --- | --- |
 | `settings.json.example` | The settings template: permissions, hooks, output style and memory folder. | Once, merged into your `settings.json` by the script below. |
 | `scripts/merge-settings.py` | Merges `settings.json.example` into your `settings.json`, keeping your local-only keys. | When you install, and after a pull that changes the template. |
+| `scripts/check-hooks.py` | Runs the guard hooks on fixed inputs, broken ones included, and fails when one lets a protected call through, refuses a harmless one or crashes. | On every pull request, by `.github/workflows/check-hooks.yml`; run it by hand after a hook edit. |
 | `scripts/protect-folders.zsh` | Refuses to start `claude` in a protected folder, or with one added, before its project files load. | Each time you type `claude` in zsh, once your zsh startup file sources it. |
 | `CLAUDE.md` | The author's global preferences, which every session reads. | At every session start; replace it with yours. |
 
