@@ -124,9 +124,7 @@
   "workflowKeywordTriggerEnabled": false,
   "outputStyle": "Concise",
   "feedbackDrafts": "quiet",
-  "autoCompactWindow": 250000,
-  "promptSuggestionEnabled": false,
-  "awaySummaryEnabled": false,
+  "autoCompactWindow": 400000,
   "askUserQuestionTimeout": "never",
   "skipWorkflowUsageWarning": true,
   "editorMode": "vim",
@@ -136,5 +134,16 @@
   "remoteControlAtStartup": true,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
-  "autoMemoryDirectory": "~/.claude/memory"
+  "autoMemoryDirectory": "~/.claude/memory",
+  "model": "opus",
+  "effortLevel": "medium",
+  "switchModelsOnFlag": true,
+  "timeFormat": "24-hour-utc",
+  "pluginConfigs": {
+    "cc-plugin-easel@builtin": {
+      "options": {
+        "autoCharts": false
+      }
+    }
+  }
 }
