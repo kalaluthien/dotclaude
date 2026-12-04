@@ -125,6 +125,8 @@
   "outputStyle": "Concise",
   "feedbackDrafts": "quiet",
   "autoCompactWindow": 400000,
+  "promptSuggestionEnabled": false,
+  "awaySummaryEnabled": false,
   "askUserQuestionTimeout": "never",
   "skipWorkflowUsageWarning": true,
   "editorMode": "vim",
