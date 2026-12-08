@@ -18,8 +18,9 @@ HINTS = [
     (re.compile(r"^open \S.*: no such file or directory$", re.M),
      "A file the command names was never written, often because the call meant to write it was denied or failed, "
      "so nothing in it ran: write the file in its own step, check it exists, then rerun."),
-    (re.compile(r"^\s*exceeds complexity limits___/", re.M),
-     "The tool shell's `grep` is ugrep, which refuses a wide `.\\{0,N\\}` window: call `/usr/bin/grep` instead."),
+    (re.compile(r"^\s*(?:\\___)?exceeds complexity limits", re.M),
+     "The tool shell's `grep` is ugrep, which refuses a wide `.\\{0,N\\}` window: call `/usr/bin/grep` with each repeat "
+     "count at 255 or less, its cap."),
 ]
 
 
