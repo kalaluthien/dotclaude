@@ -18,10 +18,16 @@ HINT = "to drop output write `>/dev/null` or leave the command out; to cut the l
 
 def illegal(args):
     """The option text of the first count in args that BSD head rejects, or None."""
-    for i, arg in enumerate(args):
-        if arg in ("-", "--") or not arg.startswith("-"):
-            return None
-        flag, value = (arg[:2], arg[2:] or (args[i + 1] if i + 1 < len(args) else "")) if arg[1] in "nc" else ("-n", arg[1:])
+    i = 0
+    while i < len(args) and args[i] not in ("-", "--") and args[i].startswith("-"):
+        arg = args[i]
+        i += 1
+        if arg[1] in "nc":
+            flag, value = arg[:2], arg[2:]
+            if not value and i < len(args):
+                value, i = args[i], i + 1
+        else:
+            flag, value = "-n", arg[1:]
         if COUNT.fullmatch(value) and int(value) <= 0:
             return f"{flag} {value}"
     return None

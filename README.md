@@ -98,7 +98,7 @@ Clone into any folder outside `~/.claude`, so nothing there changes until you co
 
 1. `git clone --depth 1 https://github.com/kalaluthien/dotclaude`
 2. A skill: `mkdir -p ~/.claude/skills && cp -r dotclaude/skills/grill-me ~/.claude/skills/`
-3. A hook: `mkdir -p ~/.claude/hooks && cp dotclaude/hooks/kill-guard.py ~/.claude/hooks/`, then copy its entry from `settings.json.example` (the command that names it, under its event) into your `settings.json`.
+3. A hook: `mkdir -p ~/.claude/hooks && cp dotclaude/hooks/kill-guard.py ~/.claude/hooks/`, then copy its entry from `settings.json.example` (the command that names it, under its event) into your `settings.json`. `refuse-bsd-head.py` also loads `kill-guard.py` from its own folder, so copy both.
 4. Edit what you copied; the skills and hooks hold the author's habits, such as Korean replies.
 
 ### Everything
