@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-spec = importlib.util.spec_from_file_location("kill_guard", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kill-guard.py"))
+spec = importlib.util.spec_from_file_location("kill_guard", os.path.join(os.path.dirname(__file__), "kill-guard.py"))
 shell = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shell)
 
@@ -19,7 +19,7 @@ HINT = "to drop output write `>/dev/null` or leave the command out; to cut the l
 def illegal(args):
     """The option text of the first count in args that BSD head rejects, or None."""
     for i, arg in enumerate(args):
-        if arg == "--" or not arg.startswith("-") or arg == "-":
+        if arg in ("-", "--") or not arg.startswith("-"):
             return None
         flag, value = (arg[:2], arg[2:] or (args[i + 1] if i + 1 < len(args) else "")) if arg[1] in "nc" else ("-n", arg[1:])
         if COUNT.fullmatch(value) and int(value) <= 0:
@@ -60,7 +60,7 @@ def check(command):
 def main():
     try:
         command = json.loads(sys.stdin.buffer.read())["tool_input"]["command"]
-        reason = check(command) if isinstance(command, str) and "head" in command else None
+        reason = check(command) if "head" in command else None
     except (KeyError, TypeError, ValueError, RecursionError) as err:
         print(f"refuse-bsd-head: warning: the guard could not read the call ({type(err).__name__}) and let it run.", file=sys.stderr)
         return 0

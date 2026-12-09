@@ -43,11 +43,10 @@ def registered_head_verdict():
     commands = [h["command"] for e in entries if e.get("matcher", "*") in ("Bash", "*", "") for h in e["hooks"]]
     with tempfile.TemporaryDirectory() as folder:
         os.symlink(ROOT, os.path.join(folder, ".claude"))
-        for command in commands:
-            done = subprocess.run(["sh", "-c", command], input=json.dumps(bash("ls | head -0")).encode(), capture_output=True, env={**os.environ, "HOME": folder})
-            if done.returncode == 2 and b"refuse-bsd-head" in done.stderr:
-                return "refused"
-    return "allowed"
+        env = {**os.environ, "HOME": folder}
+        stdin = json.dumps(bash("ls | head -0")).encode()
+        refused = any(b"refuse-bsd-head: BSD" in subprocess.run(["sh", "-c", c], input=stdin, capture_output=True, env=env).stderr for c in commands)
+    return "refused" if refused else "allowed"
 
 
 def main():
@@ -100,6 +99,10 @@ def main():
         "head after a semicolon in bash -c": ("refused", bash("bash -c 'echo a; ls | head -0'")),
         "head inside a substitution": ("refused", bash("echo $(ls | head -n -1)")),
         "head under env and xargs": ("refused", bash("ls | xargs env head -n 0")),
+        "head after the end of options": ("allowed", bash("head -- -0")),
+        "a program whose name ends in head": ("allowed", bash("seq 3 | ahead -0")),
+        "command -v head": ("allowed", bash("command -v head")),
+        "unclosed quote on the first line": ("refused", bash("echo 'a\nls | head -0")),
         "plain head": ("allowed", bash("ls | head")),
         "head -5": ("allowed", bash("ls | head -5")),
         "head -n 5": ("allowed", bash("ls | head -n 5")),
