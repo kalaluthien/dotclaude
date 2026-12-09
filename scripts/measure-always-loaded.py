@@ -3,10 +3,10 @@
 SessionStart and UserPromptSubmit hooks in settings.json, against a base copy; print both estimated token totals, then
 `PASS` when the head is at most --ratio of the base, else `FAIL`.
 
-usage: measure-always-loaded.py --base <dir> [--home <dir>] [--claude-md <file>] [--ratio <r>]
+usage: measure-always-loaded.py --base <dir> --claude-md <file> [--home <dir>] [--ratio <r>]
   --base       a folder holding CLAUDE.md, rules/, memory/MEMORY.md and settings.json, read as the base
   --home       the same layout, read as the head (default: ~/.claude)
-  --claude-md  the head's CLAUDE.md (default: <home>/CLAUDE.md)
+  --claude-md  the head's CLAUDE.md
   --ratio      largest head/base total that passes (default: 0.5)
 
 Tokens are estimated, since no tokenizer is installed: a run of letters counts one token per 4 letters started, each
@@ -36,13 +36,13 @@ def loaded(home, claude_md):
     return sum(tokens(t) for t in texts)
 
 
-parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--base", type=Path, required=True)
 parser.add_argument("--home", type=Path, default=Path.home() / ".claude")
-parser.add_argument("--claude-md", type=Path)
+parser.add_argument("--claude-md", type=Path, required=True)
 parser.add_argument("--ratio", type=float, default=0.5)
 args = parser.parse_args()
 base = loaded(args.base, args.base / "CLAUDE.md")
-head = loaded(args.home, args.claude_md or args.home / "CLAUDE.md")
+head = loaded(args.home, args.claude_md)
 print(f"base {base} tokens, head {head} tokens, head/base {head / base:.3f}, pass at most {args.ratio}")
 print("PASS" if head <= args.ratio * base else "FAIL")
