@@ -400,7 +400,7 @@ def drop_file_text(command):
             return False
         if program == "printf" and len(words) > 1:
             form = words[1][0][1:-1]
-            if not re.fullmatch(QUOTE, words[1][0]) or form.startswith("-") or "$" in form or "%" in re.sub(r"%[sb%]", "", form):
+            if not re.fullmatch(QUOTE, words[1][0]) or form.startswith("-") or "%" in re.sub(r"%[sb%]", "", form):
                 return False  # `-v` sets a variable, and a number conversion evaluates its argument as code
         if program == "wc" and any("--" in re.sub(r"[\\'\"]", "", w) for w, _ in words):
             return False
