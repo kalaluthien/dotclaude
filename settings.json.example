@@ -45,6 +45,10 @@
           {
             "type": "command",
             "command": "python3 \"$HOME/.claude/hooks/kill-guard.py\""
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/refuse-bsd-head.py\""
           }
         ]
       },

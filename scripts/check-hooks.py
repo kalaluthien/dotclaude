@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +34,20 @@ def bash(command):
 
 def raw(command, tail=b'"}}'):
     return b'{"tool_input": {"command": "' + command.encode() + tail
+
+
+def registered_head_verdict():
+    """Run each command settings.json.example registers for a Bash call, as the harness does, with the user folder set to one whose
+    .claude is this repository, on `ls | head -0`; return refused when one exits 2 naming the guard, else allowed."""
+    entries = json.loads((ROOT / "settings.json.example").read_text())["hooks"]["PreToolUse"]
+    commands = [h["command"] for e in entries if e.get("matcher", "*") in ("Bash", "*", "") for h in e["hooks"]]
+    with tempfile.TemporaryDirectory() as folder:
+        os.symlink(ROOT, os.path.join(folder, ".claude"))
+        for command in commands:
+            done = subprocess.run(["sh", "-c", command], input=json.dumps(bash("ls | head -0")).encode(), capture_output=True, env={**os.environ, "HOME": folder})
+            if done.returncode == 2 and b"refuse-bsd-head" in done.stderr:
+                return "refused"
+    return "allowed"
 
 
 def main():
@@ -76,12 +91,37 @@ def main():
         "crash: non-UTF-8 bytes naming a kill": ("refused", raw("pkill -f ", b'\xff"}}')),
         "crash: non-UTF-8 bytes naming nothing": ("allowed", raw("ls ", b'\xff"}}')),
     }
+    head = {
+        "owner reproduce: pipe into head -0": ("refused", bash("ls | head -0")),
+        "head -n 0": ("refused", bash("seq 3 | head -n 0")),
+        "head -n0 glued": ("refused", bash("seq 3 | head -n0")),
+        "head -n -3": ("refused", bash("seq 3 | head -n -3")),
+        "head -c 0": ("refused", bash("seq 3 | head -c 0")),
+        "head after a semicolon in bash -c": ("refused", bash("bash -c 'echo a; ls | head -0'")),
+        "head inside a substitution": ("refused", bash("echo $(ls | head -n -1)")),
+        "head under env and xargs": ("refused", bash("ls | xargs env head -n 0")),
+        "plain head": ("allowed", bash("ls | head")),
+        "head -5": ("allowed", bash("ls | head -5")),
+        "head -n 5": ("allowed", bash("ls | head -n 5")),
+        "head -n +3": ("allowed", bash("ls | head -n +3")),
+        "head -c 100": ("allowed", bash("ls | head -c 100")),
+        "head -n 5 on a file": ("allowed", bash("head -n 5 -- file-0.txt")),
+        "head -0 in a quoted string": ("allowed", bash("echo 'use | head -0 here'")),
+        "head -0 in a heredoc body": ("allowed", bash(f"cat > n.md <<{Q}EOF{Q}\nrun ls | head -0\nEOF")),
+        "head -0 in a commit message": ("allowed", bash("git commit -m \"drop head -n 0\"")),
+        "other tool": ("allowed", {"hook_event_name": "PreToolUse", "tool_name": "Read", "tool_input": {"file_path": "/private/tmp/head -0"}}),
+        "crash: malformed JSON naming head": ("allowed", raw("ls | head -0", b'"')),
+        "crash: non-UTF-8 bytes naming head": ("allowed", raw("ls | head -0 ", b'\xff"}}')),
+    }
     failed = 0
-    for hook, cases in (("refuse-downloads.py", downloads), ("kill-guard.py", kill)):
+    for hook, cases in (("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head)):
         for name, (want, data) in cases.items():
             got = run(hook, data)[0]
             failed += got != want
             print("PASS" if got == want else "FAIL", f"{hook}: {name}: {got}, want {want}")
+    live = registered_head_verdict()
+    failed += live != "refused"
+    print("PASS" if live == "refused" else "FAIL", f"refuse-bsd-head.py: settings.json.example registers it for a Bash call: {live}, want refused")
     fuzz = subprocess.run([sys.executable, str(ROOT / "scripts" / "fuzz-file-text.py"), str(HOOKS)], capture_output=True)
     failed += fuzz.returncode != 0
     print("FAIL" if fuzz.returncode else "PASS", "refuse-downloads.py: file text runs and real access is refused")

@@ -2,7 +2,7 @@
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-donate-yellow)](https://buymeacoffee.com/kalaluthien)
 
-The author's Claude Code setup for `~/.claude`: four skills you call by name, six hooks that run by themselves, a settings template and a global `CLAUDE.md` of preferences. Take one part or all of it.
+The author's Claude Code setup for `~/.claude`: four skills you call by name, seven hooks that run by themselves, a settings template and a global `CLAUDE.md` of preferences. Take one part or all of it.
 
 ## Skills
 
@@ -24,6 +24,7 @@ A hook is a script Claude Code runs at a set moment; you never call it. Each one
 | Hook | Runs when | What it does |
 | --- | --- | --- |
 | `kill-guard.py` | Before each shell command | Refuses a process kill by a broad name, such as `pkill -f cat`, which could stop every app; a kill by process number or exact name runs. |
+| `refuse-bsd-head.py` | Before each shell command | Refuses a `head` count that macOS `head` rejects, such as `head -0` or `head -n -3`, and names a valid form; `head -n 5` runs. |
 | `refuse-downloads.py` | Before Claude uses any tool (reads a file, runs a command), and when you send a message | Keeps the session out of your downloads and documents folders and any other protected folder, by any spelling of the path; [Protected folders](#protected-folders) lists what it misses. |
 | `failure-hint.py` | After a shell command fails | Adds the known fix for that error, so the next try is not a guess. |
 | `reply-language.py` | When a reply ends | Asks for a rewrite when a reply to a Korean message has no Korean or uses a banned word; the author's habit, so drop it if you do not write Korean. |
