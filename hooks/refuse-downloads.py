@@ -54,7 +54,7 @@ PATH_KEYS = {"file_path", "notebook_path", "path"}
 QUOTE = r"'[^']*'|" + r'"(?:\\[\s\S]|[^"\\`$]|\$\{\w+\}|\$(?![(\[{]))*"'
 PIECE = QUOTE + r"""|\\[^\n]|\$\{\w+\}|\$(?![(\[{'"])|[^\s'"\\`$;|&<>(){}#]"""
 TOKEN = re.compile(r"(?P<blank>[ \t]+|>&[0-9](?![^ \t\n;|&]))|(?P<comment>#[^\n]*)|(?P<newline>\n)"
-                   r"""|(?P<heredoc><<(?P<tabbed>-?)[ \t]*(?P<quote>['"\\]?)(?P<delimiter>\w+)['"]?(?=[ \t\n;|&>]|$))"""
+                   r"""|(?P<heredoc><<(?P<tabbed>-?)[ \t]*(?P<quote>\\|(?P<mark>['"])?)(?P<delimiter>\w+)(?(mark)(?P=mark))(?=[ \t\n;|&>]|$))"""
                    r"|(?P<operator>&&|\|\||;|\|)|(?P<redirect>>>?)"
                    r"|(?P<word>(?:" + PIECE + r")(?:#|" + PIECE + r")*)")
 # programs that take no code and no path to act on from their input or from a file they read
@@ -397,10 +397,10 @@ def drop_file_text(command):
         if redirected or program and program not in INERT:
             return False
         if program == "printf" and len(words) > 1:
-            form = words[1][0].strip("'\"")
-            if form.startswith("-") or "$" in form or "%" in re.sub(r"%[sb%]", "", form):
+            form = words[1][0][1:-1]
+            if not re.fullmatch(QUOTE, words[1][0]) or form.startswith("-") or "$" in form or "%" in re.sub(r"%[sb%]", "", form):
                 return False  # `-v` sets a variable, and a number conversion evaluates its argument as code
-        if program == "wc" and any("--" in w for w, _ in words):
+        if program == "wc" and any("--" in re.sub(r"[\\'\"]", "", w) for w, _ in words):
             return False
         if files and program in ("echo", "printf"):
             dropped.extend((span, "x") for w, span in words[1:] if re.fullmatch(QUOTE, w))
@@ -414,6 +414,8 @@ def drop_file_text(command):
             return command
         kind, i = token.lastgroup, token.end()
         if kind == "word":
+            if "\\\n" in token.group():
+                return command  # the shell joins the lines, which can complete a substitution
             if redirected:
                 files, redirected = True, False
             else:

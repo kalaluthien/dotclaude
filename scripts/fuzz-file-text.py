@@ -52,6 +52,8 @@ REAL = [
     "printf '%d' 'a[$(ls {p})]' > f", "printf '%*s' 'a[$(ls {p})]' x > f", "printf -v PATH '%s' '{p}' > f",
     "printf -- '%d' 'a[$(ls {p})]' > f", "f='%d'; printf \"$f\" 'a[$(ls {p})]' > f",
     "wc --files0-from='{p}' > f",
+    "cat > f <<EOF'\n'; ls {p}\nEOF", "echo \"$\\\n(ls {p})\" > f",
+    "printf \\-v 'a[$(ls {p})]' x > f", "wc -\"\"-files0-from='{p}' > f",
 ]
 
 
