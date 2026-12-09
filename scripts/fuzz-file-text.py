@@ -3,7 +3,8 @@
 as text runs, and a call that reaches the folder is refused, alone or joined to such writes.
 
 usage: fuzz-file-text.py [text|real] [<hooks folder>]
-         text: the writes run; real: each reaching call is refused while its text-only twin runs; default: both
+         text: the writes run; real: each reaching call, and each that writes no file, is refused while its text-only
+         twin runs; default: both
 """
 import importlib.util
 import random
@@ -13,7 +14,6 @@ from pathlib import Path
 WORD = "Down" + "loads"  # split, so the download guard does not refuse a command quoting this file
 PATHS = [f"~/{WORD}", f"~/{WORD}/a.pdf", f"$HOME/{WORD}/a.pdf", "${HOME}/" + WORD, str(Path.home() / WORD / "a b"),
          "~/Docu" + "ments/x.txt"]
-Q = "'"
 
 # {p} is the path, as text only
 TEXT = [
@@ -33,6 +33,7 @@ TEXT = [
     "echo -n 'ls {p}/*' >f.txt 2>&1",
     "printf '%s\\n' '{p}' > f.txt",
     "printf 'path: %s\\n' \"{p}\" >> f.txt",
+    "printf > g; echo '{p}' > f.txt",
     "# notes\necho '{p}' > f.txt\ncat f.txt | head -1\nwc -l f.txt",
 ]
 # {p} is the path, reached by the call
@@ -54,6 +55,12 @@ REAL = [
     "wc --files0-from='{p}' > f",
     "cat > f <<EOF'\n'; ls {p}\nEOF", "echo \"$\\\n(ls {p})\" > f",
     "printf \\-v 'a[$(ls {p})]' x > f", "wc -\"\"-files0-from='{p}' > f",
+    "printf '-v' 'a[$(ls {p})]' x > f", "printf \"$f\" 'a[$(ls {p})]' > f", "echo '{p}' > list; wc --files0-from=list > f",
+]
+# {p} is named but written to no file by `cat`, `tee`, `echo` or `printf`, so the call is judged as before
+KEPT = [
+    "cat <<'EOF'\n{p}\nEOF", "tee <<'EOF'\n{p}\nEOF", "head <<'EOF' > f\n{p}\nEOF", "cat <<'EOF' || echo no\n{p}\nEOF",
+    "echo '{p}'", "printf '%s' '{p}'", "cat > f <<'EOF'\nls {p}",
 ]
 
 
@@ -78,6 +85,8 @@ def cases(rng):
         for reach in REAL:
             write = rng.choice(TEXT)
             yield fill(reach, path), fill(write, path), True
+        for named in KEPT:
+            yield fill(named, path), fill(rng.choice(TEXT), path), True
     for _ in range(1500):
         path = rng.choice(PATHS)
         parts = [fill(rng.choice(TEXT), path) for _ in range(rng.randint(1, 3))]

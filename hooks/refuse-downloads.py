@@ -394,7 +394,7 @@ def drop_file_text(command):
     def ends(piped=False):
         """Close the command read so far; False when it is not one this can vouch for."""
         program = words[0][0] if words else ""
-        if redirected or program and program not in INERT:
+        if program and program not in INERT:
             return False
         if program == "printf" and len(words) > 1:
             form = words[1][0][1:-1]
@@ -421,8 +421,6 @@ def drop_file_text(command):
             else:
                 words.append((token.group(), token.span()))
         elif kind == "redirect":
-            if words and words[-1][0].isdigit() and words[-1][1][1] == token.start():
-                words.pop()
             redirected = True
         elif kind == "heredoc":
             heredocs.append(token)
@@ -445,7 +443,7 @@ def drop_file_text(command):
                     return command
                 if written:
                     dropped.append(((start, begin), ""))
-    if not ends() or pending:
+    if not ends():
         return command
     for (start, end), put in sorted(dropped, reverse=True):
         command = command[:start] + put + command[end:]
