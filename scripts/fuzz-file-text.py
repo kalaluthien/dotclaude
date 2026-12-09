@@ -34,6 +34,8 @@ TEXT = [
     "printf '%s\\n' '{p}' > f.txt",
     "printf 'path: %s\\n' \"{p}\" >> f.txt",
     "printf > g; echo '{p}' > f.txt",
+    "mkdir -p -- d && echo '{p}' > d/f.txt",
+    "tee > f.md <<'EOF'\n{p}\nEOF",
     "# notes\necho '{p}' > f.txt\ncat f.txt | head -1\nwc -l f.txt",
 ]
 # {p} is the path, reached by the call
