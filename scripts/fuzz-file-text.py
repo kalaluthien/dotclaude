@@ -36,6 +36,7 @@ TEXT = [
     "printf > g; echo '{p}' > f.txt",
     "mkdir -p -- d && echo '{p}' > d/f.txt",
     "tee > f.md <<'EOF'\n{p}\nEOF",
+    "echo '{p}' > f; ls f; tail -n 1 f", "cd $TMPDIR && echo \"{p}\" > \"$PWD/f\"",
     "# notes\necho '{p}' > f.txt\ncat f.txt | head -1\nwc -l f.txt",
 ]
 # {p} is the path, reached by the call
@@ -58,6 +59,17 @@ REAL = [
     "cat > f <<EOF'\n'; ls {p}\nEOF", "echo \"$\\\n(ls {p})\" > f",
     "printf \\-v 'a[$(ls {p})]' x > f", "wc -\"\"-files0-from='{p}' > f",
     "printf '-v' 'a[$(ls {p})]' x > f", "printf \"$f\" 'a[$(ls {p})]' > f", "echo '{p}' > list; wc --files0-from=list > f",
+    # the shell hands a dropped argument on through `_`
+    "echo \"{p}\" > f && cd \"$_\" && ls", "echo \"{p}\" > f; cat $_", "printf '%s' \"{p}\" > f; ls ${_}",
+    "echo \"{p}\" > f; ls $=_", "echo \"{p}\" > f; ls $~_", "echo \"{p}\" > f; ls $^_", "echo \"{p}\" > f; ls \"$=_\"",
+    "echo \"{p}\" > f; ls $_:h", "echo \"{p}\" > f && cat > \"$_/x\" <<'EOF'\ny\nEOF",
+    "echo 'a[$(ls {p})]' > f; echo \"$argv[_]\" > g", "echo 'a[$(ls {p})]' > f; cat <<EOF > g\n$argv[_]\nEOF",
+    "echo \"{p}\" > f; ls ~_", "echo \"{p}\" > f; ls ~\\_", "echo \"{p}\" > f; ls ~''_", "echo \"{p}\" > f; ls ~\"_\"",
+"echo \"{p}\" > f; cd ~_ && ls", "echo \"{p}\" > f; cat > ~_/x <<'EOF'\ny\nEOF",
+    # one guard each of the lexer and the program list
+    "echo '{p}' > list; cat list | xargs ls", "echo 'import os; os.listdir(\"{p}\")' > f.py; python3 f.py",
+    "echo `bash -c 'ls {p}'` > f", "echo hi < '{p}' > f", "echo x & bash -c 'ls {p}' > f", "echo hi > f >&2'{p}'",
+    "cat > f <<EOF-1\nEOF-1\nls {p}\nEOF", "echo '{p}' > list; wc -\"\"-files0-from=list > f",
 ]
 # {p} is named but written to no file by `cat`, `tee`, `echo` or `printf`, so the call is judged as before
 KEPT = [

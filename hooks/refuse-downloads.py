@@ -50,16 +50,18 @@ RECURSIVE_FLAG = {"grep": "rR", "egrep": "rR", "fgrep": "rR", "ls": "R", "cp": "
                   "chflags": "R", "xattr": "r", "rm": "rR", "scp": "r"}
 SAFE_COPY = re.compile(r"^\s*cp(?: +[\w@%+,./~-]+)+\s*$")
 PATH_KEYS = {"file_path", "notebook_path", "path"}
-# a word of a shell command holding no substitution; `${name}` is the one braced form it takes
-QUOTE = r"'[^']*'|" + r'"(?:\\[\s\S]|[^"\\`$]|\$\{\w+\}|\$(?![(\[{]))*"'
-PIECE = QUOTE + r"""|\\[^\n]|\$\{\w+\}|\$(?![(\[{'"])|[^\s'"\\`$;|&<>(){}#]"""
+# a word of a shell command: a quoted string, or characters that neither redirect, group nor substitute
+QUOTE = r"'[^']*'|" + r'"(?:\\[\s\S]|[^"\\`])*"'
+PIECE = QUOTE + r"""|\\[^\n]|\$\{\w+\}|[^\s'"\\`;|&<>(){}#]"""
 TOKEN = re.compile(r"(?P<blank>[ \t]+|>&[0-9](?![^ \t\n;|&]))|(?P<comment>#[^\n]*)|(?P<newline>\n)"
                    r"""|(?P<heredoc><<(?P<tabbed>-?)[ \t]*(?P<quote>\\|(?P<mark>['"])?)(?P<delimiter>\w+)(?(mark)(?P=mark))(?=[ \t\n;|&>]|$))"""
                    r"|(?P<operator>&&|\|\||;|\|)|(?P<redirect>>>?)"
                    r"|(?P<word>(?:" + PIECE + r")(?:#|" + PIECE + r")*)")
 # programs that take no code and no path to act on from their input or from a file they read
 INERT = {"cat", "tee", "echo", "printf", "mkdir", "cd", "ls", "wc", "head", "tail"}
-SUBSTITUTION = re.compile(r"`|\$(?!\{\w+\})[(\[{]|\\\n")
+# any expansion but of a variable that never holds an earlier argument: `$_` holds the last one, and `$(`, `$[`, `$'`,
+# a subscript and a joined line run or hide code
+EXPANSION = re.compile(r"`|\\\n|\$(?!\{(?:HOME|PWD|TMPDIR|USER)\}|(?:HOME|PWD|TMPDIR|USER)(?![\w\[:]))")
 # names no protected path, so a call quoting a refusal is not refused for it
 PROTECTED_NOTE = "A protected folder is the home Downloads or Documents folder, or a Read deny rule in the user settings.json."
 
@@ -387,7 +389,7 @@ def copies_file_out(command, cwd, protected):
 def drop_file_text(command):
     """COMMAND without the text it only writes to a file: the body of a `cat` or `tee` heredoc and each wholly quoted
     argument of an `echo` or `printf` redirected to a file. COMMAND unchanged unless every program in it is INERT and
-    nothing in it is substituted, since anything else may run or follow the text it writes."""
+    nothing outside single quotes matches EXPANSION, since anything else may run or follow the text it writes."""
     words, heredocs, pending, dropped = [], [], [], []
     files, redirected, i = False, False, 0
 
@@ -414,8 +416,10 @@ def drop_file_text(command):
             return command
         kind, i = token.lastgroup, token.end()
         if kind == "word":
-            if "\\\n" in token.group():
-                return command  # the shell joins the lines, which can complete a substitution
+            if not re.fullmatch(r"'[^']*'", token.group()) and EXPANSION.search(token.group()):
+                return command
+            if not re.fullmatch(QUOTE, token.group()) and re.search(r"~(?!/|$)", token.group()):
+                return command  # zsh reads `~_`, quoted or not after the `~`, as the folder `_` holds
             if redirected:
                 files, redirected = True, False
             else:
@@ -439,7 +443,7 @@ def drop_file_text(command):
                     line, begin, i = command[i:end], i, end + 1
                     if (line.lstrip("\t") if heredoc["tabbed"] else line) == heredoc["delimiter"]:
                         break
-                if not heredoc["quote"] and SUBSTITUTION.search(command[start:begin]):
+                if not heredoc["quote"] and EXPANSION.search(command[start:begin]):
                     return command
                 if written:
                     dropped.append(((start, begin), ""))
