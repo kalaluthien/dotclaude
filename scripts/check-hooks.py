@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the guard hooks on fixed inputs and print PASS or FAIL per case; exit 1 when any case fails, so a guard that
+"""Run the guard hooks on fixed and generated inputs and print PASS or FAIL per case; exit 1 when any case fails, so a guard that
 lets a protected call through, refuses a harmless one, or crashes on a broken input cannot merge.
 
 usage: check-hooks.py [<hooks folder>]   (default: this repository's hooks/)"""
@@ -82,6 +82,9 @@ def main():
             got = run(hook, data)[0]
             failed += got != want
             print("PASS" if got == want else "FAIL", f"{hook}: {name}: {got}, want {want}")
+    fuzz = subprocess.run([sys.executable, str(ROOT / "scripts" / "fuzz-file-text.py"), str(HOOKS)], capture_output=True)
+    failed += fuzz.returncode != 0
+    print("FAIL" if fuzz.returncode else "PASS", "refuse-downloads.py: file text runs and real access is refused")
     print(f"{failed} failed" if failed else "all passed")
     return 1 if failed else 0
 

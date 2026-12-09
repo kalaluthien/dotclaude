@@ -50,6 +50,16 @@ RECURSIVE_FLAG = {"grep": "rR", "egrep": "rR", "fgrep": "rR", "ls": "R", "cp": "
                   "chflags": "R", "xattr": "r", "rm": "rR", "scp": "r"}
 SAFE_COPY = re.compile(r"^\s*cp(?: +[\w@%+,./~-]+)+\s*$")
 PATH_KEYS = {"file_path", "notebook_path", "path"}
+# a word of a shell command holding no substitution; `${name}` is the one braced form it takes
+QUOTE = r"'[^']*'|" + r'"(?:\\[\s\S]|[^"\\`$]|\$\{\w+\}|\$(?![(\[{]))*"'
+PIECE = QUOTE + r"""|\\[^\n]|\$\{\w+\}|\$(?![(\[{'"])|[^\s'"\\`$;|&<>(){}#]"""
+TOKEN = re.compile(r"(?P<blank>[ \t]+|>&[0-9](?![^ \t\n;|&]))|(?P<comment>#[^\n]*)|(?P<newline>\n)"
+                   r"""|(?P<heredoc><<(?P<tabbed>-?)[ \t]*(?P<quote>['"\\]?)(?P<delimiter>\w+)['"]?(?=[ \t\n;|&>]|$))"""
+                   r"|(?P<operator>&&|\|\||;|\|)|(?P<redirect>>>?)"
+                   r"|(?P<word>(?:" + PIECE + r")(?:#|" + PIECE + r")*)")
+# programs that take no code and no path to act on from their input or from a file they read
+INERT = {"cat", "tee", "echo", "printf", "mkdir", "cd", "ls", "wc", "head", "tail"}
+SUBSTITUTION = re.compile(r"`|\$(?!\{\w+\})[(\[{]|\\\n")
 # names no protected path, so a call quoting a refusal is not refused for it
 PROTECTED_NOTE = "A protected folder is the home Downloads or Documents folder, or a Read deny rule in the user settings.json."
 
@@ -374,7 +384,74 @@ def copies_file_out(command, cwd, protected):
         inside(source, protected) and os.path.isfile(source) and not os.path.islink(source) for source in sources)
 
 
+def drop_file_text(command):
+    """COMMAND without the text it only writes to a file: the body of a `cat` or `tee` heredoc and each wholly quoted
+    argument of an `echo` or `printf` redirected to a file. COMMAND unchanged unless every program in it is INERT and
+    nothing in it is substituted, since anything else may run or follow the text it writes."""
+    words, heredocs, pending, dropped = [], [], [], []
+    files, redirected, i = False, False, 0
+
+    def ends(piped=False):
+        """Close the command read so far; False when it is not one this can vouch for."""
+        program = words[0][0] if words else ""
+        if redirected or program and program not in INERT:
+            return False
+        if program == "printf" and len(words) > 1:
+            form = words[1][0].strip("'\"")
+            if form.startswith("-") or "$" in form or "%" in re.sub(r"%[sb%]", "", form):
+                return False  # `-v` sets a variable, and a number conversion evaluates its argument as code
+        if program == "wc" and any("--" in w for w, _ in words):
+            return False
+        if files and program in ("echo", "printf"):
+            dropped.extend((span, "x") for w, span in words[1:] if re.fullmatch(QUOTE, w))
+        written = program == "cat" and (files or piped) or program == "tee" and (files or len(words) > 1)
+        pending.extend((heredoc, written) for heredoc in heredocs)
+        return True
+
+    while i < len(command):
+        token = TOKEN.match(command, i)
+        if not token:
+            return command
+        kind, i = token.lastgroup, token.end()
+        if kind == "word":
+            if redirected:
+                files, redirected = True, False
+            else:
+                words.append((token.group(), token.span()))
+        elif kind == "redirect":
+            if words and words[-1][0].isdigit() and words[-1][1][1] == token.start():
+                words.pop()
+            redirected = True
+        elif kind == "heredoc":
+            heredocs.append(token)
+        elif kind in ("operator", "newline"):
+            if not ends(token.group() == "|"):
+                return command
+            words, heredocs, files = [], [], False
+            while kind == "newline" and pending:
+                heredoc, written = pending.pop(0)
+                start = i
+                while True:
+                    if i >= len(command):
+                        return command
+                    end = command.find("\n", i)
+                    end = len(command) if end < 0 else end
+                    line, begin, i = command[i:end], i, end + 1
+                    if (line.lstrip("\t") if heredoc["tabbed"] else line) == heredoc["delimiter"]:
+                        break
+                if not heredoc["quote"] and SUBSTITUTION.search(command[start:begin]):
+                    return command
+                if written:
+                    dropped.append(((start, begin), ""))
+    if not ends() or pending:
+        return command
+    for (start, end), put in sorted(dropped, reverse=True):
+        command = command[:start] + put + command[end:]
+    return command
+
+
 def check_command(command, cwd, protected):
+    command = drop_file_text(command)
     if copies_file_out(command, cwd, protected):
         return None
     for text, kept in variants(command):
