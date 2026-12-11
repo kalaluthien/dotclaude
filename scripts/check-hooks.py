@@ -23,7 +23,7 @@ def run(hook, data):
     """Return the hook's verdict: refused (exit 2 or a deny decision), allowed (exit 0) or crashed (any other exit)."""
     data = data if isinstance(data, bytes) else json.dumps(data).encode()
     done = subprocess.run([sys.executable, str(HOOKS / hook)], input=data, capture_output=True)
-    if done.returncode == 2 or (done.returncode == 0 and b'"deny"' in done.stdout):
+    if done.returncode == 2 or (done.returncode == 0 and (b'"deny"' in done.stdout or b'"block"' in done.stdout)):
         return "refused", done.stderr.decode(errors="replace")
     return ("allowed" if done.returncode == 0 else f"crashed (exit {done.returncode})"), ""
 
@@ -120,8 +120,20 @@ def main():
         "crash: malformed JSON naming head": ("allowed", raw("ls | head -0", b'"')),
         "crash: non-UTF-8 bytes naming head": ("allowed", raw("ls | head -0 ", b'\xff"}}')),
     }
+    transcript = Path(tempfile.mkdtemp()) / "t.jsonl"
+    transcript.write_text(json.dumps({"type": "user", "message": {"content": "update the plugin"}}) + "\n")
+
+    def stop(reply):
+        return {"hook_event_name": "Stop", "transcript_path": str(transcript), "last_assistant_message": reply}
+
+    handoff = {
+        "another computer no tool reaches": ("allowed", stop("집 컴퓨터는 이 세션의 도구가 닿지 않는 다른 컴퓨터입니다. 그 컴퓨터에서 플러그인을 업데이트하고 `/reload-plugins`를 실행해 주세요.")),
+        "another machine with no reachable session": ("allowed", stop("그 맥에는 제가 닿을 세션이 없습니다. 그 맥에서 `claude plugin update teamwork` 후 `/reload-plugins`를 실행해 주세요.")),
+        "a yes-or-no question naming a file": ("allowed", stop("`reply-handoff.py`가 이 경우를 막지 않도록 고쳐도 될까요?")),
+        "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
+    }
     failed = 0
-    for hook, cases in (("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head)):
+    for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head)):
         for name, (want, data) in cases.items():
             got = run(hook, data)[0]
             failed += got != want
