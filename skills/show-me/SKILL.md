@@ -57,7 +57,7 @@ Each entry: when to pick it, then a tiny example. Every pick is drawn on the pag
 ### How is it built
 
 - **Tree**: nesting with no cross-links, such as folders, a config or an outline. *`skills/` with its folders, one level each* ([treeview](https://pele.run/examples/treeview), [mindmap](https://pele.run/examples/mindmap)); sized by value: [treemap](https://pele.run/examples/treemap).
-- **Box-and-arrow diagram**: parts and their links, such as services, modules or people and systems. *Browser → API → queue → worker → database* ([architecture](https://pele.run/examples/architecture), [c4](https://pele.run/examples/c4), [block](https://pele.run/examples/block)).
+- **Box-and-arrow diagram**: parts and their links, such as services, modules or people and systems; each part and arrow carries the card `## The page` describes, in a chat drawing too where its tool can show cards or links. *Browser → API → queue → worker → database* ([architecture](https://pele.run/examples/architecture), [c4](https://pele.run/examples/c4), [block](https://pele.run/examples/block)).
 - **Data model**: entities or classes with fields and relations. *User 1-n Order n-1 Product* ([er](https://pele.run/examples/er), [class](https://pele.run/examples/class)).
 - **Goal map**: who wants what from a system, and which requirement serves it. *Owner → "approve PR" → judge check* ([usecase](https://pele.run/examples/usecase), [requirement](https://pele.run/examples/requirement)).
 - **Format diagram**: the fields or grammar of a message, file or command line. *Header 2 bytes, length 2 bytes, body* ([packet](https://pele.run/examples/packet), [railroad](https://pele.run/examples/railroad)).
