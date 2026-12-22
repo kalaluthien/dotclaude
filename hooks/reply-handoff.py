@@ -19,7 +19,7 @@ ASK = re.compile(
     r"|\b(?:run|execute)\s+(?:this|that|these|the\s+following)\b|^[ \t]*run:[ \t]*$|\b(?:run|execute|paste|type)\s+`",
     re.I | re.M,
 )
-VERB = re.compile(r"실행|입력|붙여\s*넣|돌려|돌리|타이핑|(?<![고닫바펼])쳐")
+VERB = re.compile(r"실행|입력|붙여\s*넣|돌려|돌리|타이핑|(?<![고닫바펼거])쳐")
 # A step on another machine or device is one no tool of this session can run, so handing it over is no lapse.
 UNREACHABLE = re.compile(
     r"다른\s*(?:컴퓨터|기기|장치|맥|머신|PC|노트북)|(?:도구|세션)[이가]?\s*(?:닿|접근할\s*수)\s*(?:지\s*않|없|을\s*수\s*없)|닿을\s*세션이\s*없"
