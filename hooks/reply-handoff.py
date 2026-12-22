@@ -19,15 +19,15 @@ ASK = re.compile(
     r"|\b(?:run|execute)\s+(?:this|that|these|the\s+following)\b|^[ \t]*run:[ \t]*$|\b(?:run|execute|paste|type)\s+`",
     re.I | re.M,
 )
-VERB = re.compile(r"실행|입력|붙여\s*넣|돌려|돌리|타이핑|(?<![고닫바펼])쳐")
+VERB = re.compile(r"실행|입력|붙여\s*넣|돌려|돌리|타이핑|(?<![고닫바펼거])쳐")
 # A step on another machine or device is one no tool of this session can run, so handing it over is no lapse.
 UNREACHABLE = re.compile(
     r"다른\s*(?:컴퓨터|기기|장치|맥|머신|PC|노트북)|(?:도구|세션)[이가]?\s*(?:닿|접근할\s*수)\s*(?:지\s*않|없|을\s*수\s*없)|닿을\s*세션이\s*없"
     r"|\b(?:another|other)\s+(?:computer|machine|device|host|laptop)|no\s+(?:tool|session)\s+(?:here\s+)?(?:can\s+)?reach",
     re.I,
 )
-# Asking leave to act ("고쳐도 될까요?") hands no command over.
-PERMISSION = re.compile(r"(?:어|아|여|해|워)도\s*(?:될|되|괜찮)\S*\s*[?？]?\s*$|\b(?:may|shall|should)\s+I\b", re.I)
+# Asking leave to act ("고쳐도 될까요?", "반영할까요?") hands no command over.
+PERMISSION = re.compile(r"(?:어|아|여|해|워)도\s*(?:될|되|괜찮)\S*\s*[?？]?\s*$|할까요\s*[?？]?\s*$|\b(?:may|shall|should)\s+I\b", re.I)
 ASKING = re.compile(
     r"주세|주시|주십|줘|드립|드려|부탁|바랍|세요|셔요|십시|시기|하시|하셔|셔야|보시|해\s*주|면\s*됩|야\s*합니|시겠|나요|까요|권장|권합|추천|볼\s*것|할\s*것|하는\s*것을|[?？]"
     r"|\b(?:please|you|your)\b",

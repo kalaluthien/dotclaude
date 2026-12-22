@@ -130,6 +130,7 @@ def main():
         "another computer no tool reaches": ("allowed", stop("집 컴퓨터는 이 세션의 도구가 닿지 않는 다른 컴퓨터입니다. 그 컴퓨터에서 플러그인을 업데이트하고 `/reload-plugins`를 실행해 주세요.")),
         "another machine with no reachable session": ("allowed", stop("그 맥에는 제가 닿을 세션이 없습니다. 그 맥에서 `claude plugin update teamwork` 후 `/reload-plugins`를 실행해 주세요.")),
         "a yes-or-no question naming a file": ("allowed", stop("`reply-handoff.py`가 이 경우를 막지 않도록 고쳐도 될까요?")),
+        "leave asked to land through a review": ("allowed", stop("작업자를 띄워, 심사를 거쳐 `main`에 반영할까요?")),
         "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
     }
     failed = 0
