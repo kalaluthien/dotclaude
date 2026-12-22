@@ -11,6 +11,8 @@ The higher rule wins a conflict.
 
 ## Language
 
+Write English in every file and every message between agents, never in text the owner reads.
+
 Write what the owner reads in Korean, in the formal polite register (-습니다), `.html` documents included, as tables and lists:
 
 - Put what the owner must do first, and ask one question at a time; an `AskUserQuestion` call may carry several.
