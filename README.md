@@ -110,7 +110,7 @@ Claude Code creates files in `~/.claude` first, so a plain `git clone` fails; in
 3. `git fetch origin && git checkout -t origin/main`
 4. `python3 scripts/merge-settings.py` writes `settings.json` from `settings.json.example`; it keeps local-only keys and `theme` and `feedbackDrafts`, and backs the old file up to `backups/`. A hook only this machine runs survives a merge when `settings.machine-hooks`, an untracked file, holds a substring of its command, one per line.
 5. Add `[[ -r ~/.claude/scripts/protect-folders.zsh ]] && source ~/.claude/scripts/protect-folders.zsh` to the zsh startup file every zsh reads, so `claude` refuses to start in a protected folder.
-6. Write a note that must be known before its situation arises in `~/.claude/rules/<topic>.md`, such as `machine.md` for one that holds only on this machine; write any other note in `~/.claude/memory/`.
+6. Write each note as a file in `~/.claude/memory/`, with a line in its index `MEMORY.md` naming the situation it is for; every session loads the index, so put a rule that must be known first in that line itself.
 7. After a `git pull` that changes `settings.json.example`, run step 4 again.
 
 ## Use it

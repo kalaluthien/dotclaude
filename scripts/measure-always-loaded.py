@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Compare the text every session loads at start, CLAUDE.md, rules/*.md, memory/MEMORY.md and the `echo` text of the
-SessionStart and UserPromptSubmit hooks in settings.json, against a base copy; print both estimated token totals, then
+"""Compare the text every session loads at start, CLAUDE.md, memory/MEMORY.md, the `echo` text of the
+SessionStart and UserPromptSubmit hooks in settings.json, and any rules/*.md a copy still holds, against a base copy; print both estimated token totals, then
 `PASS` when the head is at most --ratio of the base, else `FAIL`.
 
 usage: measure-always-loaded.py --base <dir> --claude-md <file> [--home <dir>] [--ratio <r>]
-  --base       a folder holding CLAUDE.md, rules/, memory/MEMORY.md and settings.json, read as the base
+  --base       a folder holding CLAUDE.md, memory/MEMORY.md, settings.json and, in an old copy, rules/, read as the base
   --home       the same layout, read as the head (default: ~/.claude)
   --claude-md  the head's CLAUDE.md
   --ratio      largest head/base total that passes (default: 0.5)
