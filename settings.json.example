@@ -24,6 +24,7 @@
       "Edit(~/Documents/**)",
       "Bash(rm -rf .claude/worktrees/*..*)",
       "SendFeedback",
+      "ReportFindings",
       "ScheduleWakeup"
     ],
     "defaultMode": "auto"
