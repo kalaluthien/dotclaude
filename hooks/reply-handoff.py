@@ -26,8 +26,8 @@ UNREACHABLE = re.compile(
     r"|\b(?:another|other)\s+(?:computer|machine|device|host|laptop)|no\s+(?:tool|session)\s+(?:here\s+)?(?:can\s+)?reach",
     re.I,
 )
-# Asking leave to act ("고쳐도 될까요?", "반영할까요?") hands no command over.
-PERMISSION = re.compile(r"(?:어|아|여|해|워)도\s*(?:될|되|괜찮)\S*\s*[?？]?\s*$|할까요\s*[?？]?\s*$|\b(?:may|shall|should)\s+I\b", re.I)
+# Asking leave to act ("고쳐도 될까요?") hands no command over.
+PERMISSION = re.compile(r"(?:어|아|여|해|워)도\s*(?:될|되|괜찮)\S*\s*[?？]?\s*$|\b(?:may|shall|should)\s+I\b", re.I)
 ASKING = re.compile(
     r"주세|주시|주십|줘|드립|드려|부탁|바랍|세요|셔요|십시|시기|하시|하셔|셔야|보시|해\s*주|면\s*됩|야\s*합니|시겠|나요|까요|권장|권합|추천|볼\s*것|할\s*것|하는\s*것을|[?？]"
     r"|\b(?:please|you|your)\b",
