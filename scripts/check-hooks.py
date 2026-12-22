@@ -131,6 +131,8 @@ def main():
         "another machine with no reachable session": ("allowed", stop("그 맥에는 제가 닿을 세션이 없습니다. 그 맥에서 `claude plugin update teamwork` 후 `/reload-plugins`를 실행해 주세요.")),
         "a yes-or-no question naming a file": ("allowed", stop("`reply-handoff.py`가 이 경우를 막지 않도록 고쳐도 될까요?")),
         "leave asked to land through a review": ("allowed", stop("작업자를 띄워, 심사를 거쳐 `main`에 반영할까요?")),
+        "a report of what a run showed": ("allowed", stop("`count.py`를 고쳤습니다. 새 명령을 폴더에 실행해 보니, 합계가 표시됩니다.")),
+        "a request to try a command": ("refused", stop("`count.py`를 실행해 보세요.")),
         "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
     }
     failed = 0
