@@ -5,8 +5,8 @@ at most: a second stop (`stop_hook_active`), a refusal earlier in the turn, a co
 sentence only reports a run, done or not done: it ends in a past tense or a copula and
 holds no request or question word, since another sentence that hands a command over has its own match. A sentence
 naming a code span beside a run, type or paste verb is a hand-off when it is no such report and holds a request word
-or ends in an imperative. A quoted request its sentence only speaks about passes; a sentence asking leave to act hands nothing over, and a reply naming a step on another machine
-or device no tool of the session reaches passes whole."""
+or ends in an imperative. A quoted request its sentence only speaks about passes, a sentence asking leave to act hands
+nothing over, and a reply naming a step on another machine or device no tool of the session reaches passes whole."""
 import json
 import re
 import sys
