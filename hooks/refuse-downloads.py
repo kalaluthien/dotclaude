@@ -13,6 +13,7 @@ usage: refuse-downloads.py < hook-input.json
          there loads that folder's project skills, agents, hooks and MCP servers before any hook can refuse
 """
 import fnmatch
+import functools
 import json
 import os
 import re
@@ -90,6 +91,7 @@ def fold(path):
     return path.casefold() if sys.platform == "darwin" else path
 
 
+@functools.lru_cache(maxsize=None)  # one call names a path many times, and each resolve reads the disk
 def spellings(path):
     """The normalized path and the path with every symlink resolved, so `..` and a link into a folder both count."""
     return {fold(os.path.normpath(path)), fold(os.path.realpath(path))}
@@ -273,22 +275,23 @@ def shell_reads(chunks):
 def data_words(kept):
     """The slash-free words, such as the `*` of `from h import *` or a word of a comment, that stand outside every quote
     in heredoc bodies no shell reads and nowhere else: the shell expands no glob in such a body and joins no word of it to
-    a folder, so only a quoted word there, a string a program may build a path from, can name one."""
+    a folder, so only a quoted word there, a string a program may build a path from, can name one; and the commands
+    KEPT parses to, for `scans` to read without parsing it again."""
     chunks = parse(kept)[0]
     if shell_reads(chunks):
-        return set()
+        return set(), chunks
     bodies = [c for c in chunks if isinstance(c, Body)]
     words = lambda texts: {w for t in texts for w in SPLIT.split(t)}
     bare = words(QUOTED.sub(" ", c) for c in bodies)
     quoted = words(m.group(0) for c in bodies for m in QUOTED.finditer(c))
     shell = words(c for c in chunks if not isinstance(c, Body))
-    return {w for w in bare - quoted - shell if w and "/" not in w}
+    return {w for w in bare - quoted - shell if w and "/" not in w}, chunks
 
 
-def scans(command, bases, protected):
+def scans(command, bases, protected, chunks=None):
     """The protected folder a recursive command in COMMAND reaches by scanning a folder above it, read from each base
-    folder the command starts in or moves to, else None."""
-    chunks = parse(command)[0]
+    folder the command starts in or moves to, else None; CHUNKS is COMMAND already parsed."""
+    chunks = chunks or parse(command)[0]
     shell = shell_reads(chunks)
     commands = []
     for chunk in chunks:
@@ -458,7 +461,7 @@ def check_command(command, cwd, protected):
     command = drop_file_text(command)
     if copies_file_out(command, cwd, protected):
         return None
-    for text, kept in variants(command):
+    for text, kept in dict.fromkeys(variants(command)):  # a text checked once gives the same answer again
         hit = check_text(text, kept, command, cwd, protected)
         if hit:
             return hit
@@ -481,14 +484,14 @@ def check_text(text, kept, command, cwd, protected):
     # of which is a number or a bracket, and in a call with no unpaired quote or `qx` or `%x` string
     arithmetic = (stars == len(ARITHMETIC.findall(bare)) == sum(1 for w in SPLIT.split(bare) if re.fullmatch(r"\*+", w))
                   and not re.search(r"[\"'`]", bare) and not SHELL_QUOTE.search(bare))
-    data = data_words(kept)
+    data, chunks = data_words(kept)
     for word in words:
         if word in data:
             continue
         hit = check_word(word, moves if arithmetic and re.fullmatch(r"\*+", word) else bases, protected)
         if hit:
             return hit
-    return scans(kept, moves, protected)
+    return scans(kept, moves, protected, chunks)
 
 
 def check_tool(name, tool_input, cwd, protected):
