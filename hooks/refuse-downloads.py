@@ -538,8 +538,8 @@ def strings(value):
 def start(args):
     protected = folders()
     cwd = os.getcwd()
-    named = [part for arg in args for part in arg.split("=", 1)[-1:]]
-    for path in [cwd] + [os.path.join(cwd, os.path.expanduser(a)) for a in named if a and not a.startswith("-")]:
+    added = [part for arg in args for part in arg.split("=", 1)[-1:]]
+    for path in [cwd] + [os.path.join(cwd, os.path.expanduser(a)) for a in added if a and not a.startswith("-")]:
         hit = (path == cwd or os.path.isdir(path)) and inside(path, protected)
         if hit:
             print(f"refuse-downloads: Claude Code does not start with {named(hit)}, a protected folder, as its folder or an "
