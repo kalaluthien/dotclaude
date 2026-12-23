@@ -5,7 +5,7 @@ at most: a second stop (`stop_hook_active`), a refusal earlier in the turn, a co
 sentence only reports a run, done or not done: it ends in a past tense or a copula and
 holds no request or question word, since another sentence that hands a command over has its own match. A sentence
 naming a code span beside a run, type or paste verb is a hand-off when it is no such report and holds a request word
-or ends in an imperative. A quoted request its sentence only speaks about passes, a sentence asking leave to act hands
+or ends in an imperative. A quoted request that the words after it quote passes, a sentence asking leave to act hands
 nothing over, and a reply naming a step on another machine or device no tool of the session reaches passes whole."""
 import json
 import re
@@ -28,11 +28,13 @@ UNREACHABLE = re.compile(
 )
 # Asking leave to act ("고쳐도 될까요?") hands no command over.
 PERMISSION = re.compile(r"(?:어|아|여|해|워)도\s*(?:될|되|괜찮)\S*\s*[?？]?\s*$|\b(?:may|shall|should)\s+I\b", re.I)
+# Narrow allow forms: a reply they do not name stays blocked.
 QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’')
-# A question ending "-(으)ㄹ까요?" asks leave for the session's own act; these endings ask or suggest the owner's.
-LEAVE = re.compile(r"([가-힣])\s*까요\s*[?？][\s*_)]*$")
-OWNERS = re.compile(r"(?:실|될|일|닐|않을|어떨|좋을|나을|있을|없을)\s*까요")
-CONDITION = re.compile(r"(?:실행|입력|붙여\s*넣|돌려|돌리|타이핑|쳐)\S*면")
+# After a quote, or a list of quotes: words that quote it, or a particle that needs a report or a leave question.
+MARKER = re.compile(r"(?:(?:이?나|와|과|,)?\s*§+)*(?:처럼|같은|(?:이)?라[는고]|(?P<particle>[는가])(?=\s))")
+# The session's own act asked for, and the only run words such a question may hold beside quotes and code.
+LEAVE = re.compile(r"(?:전달할|고칠|드릴)까요[?？][\s*_)]*$")
+OWN_RUN = re.compile(r"(?:실행해|입력해|돌려)\s*드릴까요|입력[을이]\s*통과")
 ASKING = re.compile(
     r"주세|주시|주십|줘|드립|드려|부탁|바랍|세요|셔요|십시|시기|하시|하셔|셔야|보시|해\s*주|면\s*됩|야\s*합니|시겠|나요|까요|권장|권합|추천|볼\s*것|할\s*것|하는\s*것을|[?？]"
     r"|\b(?:please|you|your)\b",
@@ -107,12 +109,11 @@ def reports(text, code):
 
 
 def leave(prose):
-    """Whether a sentence only asks leave: a -(으)ㄹ까요 question with no other request before its ending."""
+    """Whether a sentence only asks leave for the session's own act."""
     end = LEAVE.search(prose)
-    if not end or (ord(end[1]) - 0xAC00) % 28 != 8 or OWNERS.search(end[0] if end.start() == 0 else prose[end.start() :]):
+    if not end or ASKING.search(prose[: end.start()]):
         return False
-    before = prose[: end.start()]
-    return not ASKING.search(before) and not CONDITION.search(before)
+    return all(OWN_RUN.match(prose, run.start()) for run in VERB.finditer(prose))
 
 
 def asks(text, code):
@@ -124,18 +125,22 @@ def asks(text, code):
 
 
 def mentioned(reply, at, code):
-    """Whether position `at` lies in quotation marks inside a sentence that goes on to say something about the quoted
-    words and asks nothing itself, so a bare quoted request still counts."""
+    """Whether position `at` lies in quotation marks that words right after them quote, in a sentence that asks
+    nothing itself."""
     masked = code.sub(lambda span: "_" * len(span.group()), reply)
-    quotes = [q.span() for q in QUOTED.finditer(masked)]
-    if not any(start < at < end for start, end in quotes):
+    bare, close = reply, None
+    for quote in QUOTED.finditer(masked):
+        start, end = quote.span()
+        bare = bare[:start] + "§" * (end - start) + bare[end:]
+        if start < at < end:
+            close = end
+    marker = close and MARKER.match(bare, close)
+    if not marker:
         return False
-    bare = reply
-    for start, end in quotes:
-        bare = bare[:start] + "_" * (end - start) + bare[end:]
-    close = next(end for start, end in quotes if start < at < end)
-    rest = sentence(bare[close:], 0, code)
-    return bool(re.search(r"[가-힣A-Za-z]", code.sub("", rest))) and not asks(sentence(bare, at, code), code)
+    text = sentence(bare, at, code)
+    if marker["particle"] and not (reports(text, code) or leave(code.sub("", text))):
+        return False
+    return not asks(text, code)
 
 
 def handoff(reply):
