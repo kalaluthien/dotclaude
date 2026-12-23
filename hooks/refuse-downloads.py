@@ -95,11 +95,17 @@ def spellings(path):
     return {fold(os.path.normpath(path)), fold(os.path.realpath(path))}
 
 
+RESOLVED = {}  # the spellings `inside` read, since each read asks the disk; `scans` recurses, so it reads afresh at its own depth
+
+
 def inside(path, protected):
     """The protected folder PATH lies in or equals, else None."""
     for folder in protected:
-        for f in spellings(folder):
-            if any(p == f or p.startswith(f.rstrip("/") + "/") for p in spellings(path)):
+        for name in (folder, path):
+            if name not in RESOLVED:
+                RESOLVED[name] = spellings(name)
+        for f in RESOLVED[folder]:
+            if any(p == f or p.startswith(f.rstrip("/") + "/") for p in RESOLVED[path]):
                 return folder
     return None
 
@@ -458,7 +464,7 @@ def check_command(command, cwd, protected):
     command = drop_file_text(command)
     if copies_file_out(command, cwd, protected):
         return None
-    for text, kept in variants(command):
+    for text, kept in dict.fromkeys(variants(command)):  # a text checked once gives the same answer again
         hit = check_text(text, kept, command, cwd, protected)
         if hit:
             return hit
@@ -535,8 +541,8 @@ def strings(value):
 def start(args):
     protected = folders()
     cwd = os.getcwd()
-    named = [part for arg in args for part in arg.split("=", 1)[-1:]]
-    for path in [cwd] + [os.path.join(cwd, os.path.expanduser(a)) for a in named if a and not a.startswith("-")]:
+    added = [part for arg in args for part in arg.split("=", 1)[-1:]]
+    for path in [cwd] + [os.path.join(cwd, os.path.expanduser(a)) for a in added if a and not a.startswith("-")]:
         hit = (path == cwd or os.path.isdir(path)) and inside(path, protected)
         if hit:
             print(f"refuse-downloads: Claude Code does not start with {named(hit)}, a protected folder, as its folder or an "
