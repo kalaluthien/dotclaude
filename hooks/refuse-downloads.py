@@ -71,6 +71,22 @@ def named(folder):
     return f"the {os.path.basename(folder.rstrip('/'))} folder"
 
 
+TAKEN = []  # the word of the call behind the last hit, for the refusal to name
+
+
+def took(word, hit):
+    """HIT, noting WORD as the word behind it when there is one."""
+    if hit:
+        TAKEN[:] = [word]
+    return hit
+
+
+def shown(word):
+    """WORD cut short, its slashes swapped for a look-alike, so quoting the refusal names no protected path."""
+    word = word.replace(HOME, "~")
+    return (word[:40] + "..." if len(word) > 40 else word).replace("/", "\u2215")
+
+
 def folders():
     """The protected folders, absolute, from the Read deny rules of the user settings."""
     try:
@@ -170,7 +186,7 @@ def check_word(word, bases, protected):
     for candidate in candidates:
         hit = glob_reaches(candidate, protected) if GLOB.search(candidate) else inside(candidate, protected)
         if hit:
-            return hit
+            return took(word, hit)
     return None
 
 
@@ -334,7 +350,7 @@ def scans(command, bases, protected):
             if program == "mdfind" and "-onlyin" not in rest:
                 targets = ["/"]
             for target in targets or [base]:
-                hit = above(os.path.join(base, target), protected)
+                hit = took(target if targets else words[0], above(os.path.join(base, target), protected))
                 if hit:
                     return hit
     return None
@@ -506,13 +522,13 @@ def check_tool(name, tool_input, cwd, protected):
         base = os.path.join(cwd, expand(tool_input.get("path") or "."))
         for pattern in braces(expand(tool_input.get("pattern") or "")):
             pattern = os.path.join(base, pattern)
-            hit = glob_reaches(pattern, protected) or ("**" in pattern and above(base, protected))
+            hit = took(pattern, glob_reaches(pattern, protected) or ("**" in pattern and above(base, protected)))
             if hit:
                 return hit
-        return inside(base, protected)
+        return took(base, inside(base, protected))
     if name == "Grep":
         base = os.path.join(cwd, expand(tool_input.get("path") or "."))
-        return inside(base, protected) or above(base, protected)
+        return took(base, inside(base, protected) or above(base, protected))
     for key, value in tool_input.items():
         if key in PATH_KEYS and isinstance(value, str):
             hit = check_word(expand(value), [cwd], protected)
@@ -574,6 +590,7 @@ def main():
 
 
 def judge(event):
+    TAKEN.clear()
     protected = folders()
     cwd = event.get("cwd") or os.getcwd()
     hit = inside(cwd, protected)
@@ -583,7 +600,8 @@ def judge(event):
         hit = check_tool(event.get("tool_name") or "", event.get("tool_input"), cwd, protected)
         if not hit:
             return 0
-        reason = f"this call reaches {named(hit)}, a protected folder: name a path outside it, and scan no folder above it"
+        word = f" through the word `{shown(TAKEN[0])}`" if TAKEN else ""
+        reason = f"this call reaches {named(hit)}, a protected folder{word}: name a path outside it, and scan no folder above it"
     print(f"refuse-downloads: {reason}. {PROTECTED_NOTE} Claude never reads, lists, changes or works in it.", file=sys.stderr)
     return 2
 

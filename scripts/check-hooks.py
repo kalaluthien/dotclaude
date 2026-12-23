@@ -190,6 +190,10 @@ def main():
     replies = json.loads((Path(__file__).parent / "fixtures" / "handoff-replies.json").read_text(encoding="utf-8"))
     handoff.update({f"a reply once blocked in error, {n}": ("allowed", stop(r)) for n, r in enumerate(replies, 1)})
     failed = 0
+    said = run("refuse-downloads.py", bash("echo a; ls " + TILDE + "/b"))[1]
+    named = "`~\u2215" + WORD + "\u2215b`" in said
+    failed += not named
+    print("PASS" if named else "FAIL", "refuse-downloads.py: a refusal names the word it took for a protected path")
     for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
         for name, (want, data) in cases.items():
             got = run(hook, data)[0]
