@@ -23,7 +23,6 @@
       "Read(~/Documents/**)",
       "Edit(~/Documents/**)",
       "Bash(rm -rf .claude/worktrees/*..*)",
-      "SendFeedback",
       "ReportFindings",
       "ScheduleWakeup"
     ],
@@ -132,7 +131,6 @@
   "enableArtifact": true,
   "workflowKeywordTriggerEnabled": false,
   "outputStyle": "Concise",
-  "feedbackDrafts": "quiet",
   "autoCompactWindow": 400000,
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,

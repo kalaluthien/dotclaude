@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVE, EXAMPLE = ROOT / "settings.json", ROOT / "settings.json.example"
 LAST = ROOT / "backups" / "settings.json.example.last"
 MACHINE_HOOKS = ROOT / "settings.machine-hooks"
-PER_MACHINE = ("theme", "feedbackDrafts")
+PER_MACHINE = ("theme",)
 
 
 def same(a, b):
