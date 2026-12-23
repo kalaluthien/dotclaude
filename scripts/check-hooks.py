@@ -148,10 +148,29 @@ def main():
         "another machine with no reachable session": ("allowed", stop("그 맥에는 제가 닿을 세션이 없습니다. 그 맥에서 `claude plugin update teamwork` 후 `/reload-plugins`를 실행해 주세요.")),
         "a yes-or-no question naming a file": ("allowed", stop("`reply-handoff.py`가 이 경우를 막지 않도록 고쳐도 될까요?")),
         "leave asked to land through a review": ("allowed", stop("작업자를 띄워, 심사를 거쳐 `main`에 반영할까요?")),
+        "leave asked in a -ㄹ까요 question": ("allowed", stop("`reply-handoff.py`가 입력을 통과시키도록 고칠까요?")),
+        "leave asked after a quoted run word": ("allowed", stop("\"전체 검사는 두 개까지 실행한다\"는 제안을 `teamwork-manager`에게 전달할까요?")),
+        "an offer to run it": ("allowed", stop("`count.py`를 제가 실행해 드릴까요?")),
+        "the owner asked to try it": ("refused", stop("`count.py`를 직접 실행해 보실까요?")),
+        "the owner asked to run it": ("refused", stop("`count.py`를 실행해 주실까요?")),
+        "a suggestion to the owner": ("refused", stop("`count.py`를 실행해 보면 어떨까요?")),
+        "the owner's run, then the session's check": ("refused", stop("`count.py`를 실행해 주시면 확인할까요?")),
+        "the owner's run as a condition": ("refused", stop("`count.py`를 터미널에서 돌리면 제가 확인할까요?")),
+        "a request quoted as an example": ("allowed", stop("\"실행해 주세요\"처럼 `a.py`를 넘기는 말은 계속 막겠습니다.")),
+        "a bare quoted request": ("refused", stop("\"`a.py`를 실행해 주세요.\"")),
+        "curly quotes around a request": ("allowed", stop("“`a.py`를 실행해 주세요”라는 말은 막습니다.")),
+        "a quoted command with a request outside": ("refused", stop("\"`! gh auth login`\"을 입력해 주세요.")),
+        "a quoted word before a request": ("refused", stop("“로그인”을 마친 뒤 `a.py`를 실행해 주세요.")),
+        "a quoted request with a request to follow it": ("refused", stop("\"`a.py` 실행\"을 해 주세요.")),
+        "a quoted request after a lead-in": ("refused", stop("아래대로 하세요: \"`a.py`를 실행해 주세요.\"")),
+        "the owner asked in honorifics": ("refused", stop("`a.py`를 직접 실행하실까요?")),
+        "a hand-off after a leave question": ("refused", stop("`a.py`를 고칠까요? 그 전에 `a.py`를 실행해 주세요.")),
         "a report of what a run showed": ("allowed", stop("`count.py`를 고쳤습니다. 새 명령을 폴더에 실행해 보니, 합계가 표시됩니다.")),
         "a request to try a command": ("refused", stop("`count.py`를 실행해 보세요.")),
         "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
     }
+    replies = json.loads((Path(__file__).parent / "fixtures" / "handoff-replies.json").read_text(encoding="utf-8"))
+    handoff.update({f"a reply once blocked in error, {n}": ("allowed", stop(r)) for n, r in enumerate(replies, 1)})
     failed = 0
     for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
         for name, (want, data) in cases.items():

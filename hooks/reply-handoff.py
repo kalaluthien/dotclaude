@@ -5,7 +5,7 @@ at most: a second stop (`stop_hook_active`), a refusal earlier in the turn, a co
 sentence only reports a run, done or not done: it ends in a past tense or a copula and
 holds no request or question word, since another sentence that hands a command over has its own match. A sentence
 naming a code span beside a run, type or paste verb is a hand-off when it is no such report and holds a request word
-or ends in an imperative. A sentence asking leave to act hands nothing over, and a reply naming a step on another machine
+or ends in an imperative. A quoted request its sentence only speaks about passes; a sentence asking leave to act hands nothing over, and a reply naming a step on another machine
 or device no tool of the session reaches passes whole."""
 import json
 import re
@@ -28,6 +28,11 @@ UNREACHABLE = re.compile(
 )
 # Asking leave to act ("고쳐도 될까요?") hands no command over.
 PERMISSION = re.compile(r"(?:어|아|여|해|워)도\s*(?:될|되|괜찮)\S*\s*[?？]?\s*$|\b(?:may|shall|should)\s+I\b", re.I)
+QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’')
+# A question ending "-(으)ㄹ까요?" asks leave for the session's own act; these endings ask or suggest the owner's.
+LEAVE = re.compile(r"([가-힣])\s*까요\s*[?？][\s*_)]*$")
+OWNERS = re.compile(r"(?:실|될|일|닐|않을|어떨|좋을|나을|있을|없을)\s*까요")
+CONDITION = re.compile(r"(?:실행|입력|붙여\s*넣|돌려|돌리|타이핑|쳐)\S*면")
 ASKING = re.compile(
     r"주세|주시|주십|줘|드립|드려|부탁|바랍|세요|셔요|십시|시기|하시|하셔|셔야|보시|해\s*주|면\s*됩|야\s*합니|시겠|나요|까요|권장|권합|추천|볼\s*것|할\s*것|하는\s*것을|[?？]"
     r"|\b(?:please|you|your)\b",
@@ -101,6 +106,38 @@ def reports(text, code):
     return closed(prose.strip(" \t-*>:;,()")) and not ASKING.search(prose)
 
 
+def leave(prose):
+    """Whether a sentence only asks leave: a -(으)ㄹ까요 question with no other request before its ending."""
+    end = LEAVE.search(prose)
+    if not end or (ord(end[1]) - 0xAC00) % 28 != 8 or OWNERS.search(end[0] if end.start() == 0 else prose[end.start() :]):
+        return False
+    before = prose[: end.start()]
+    return not ASKING.search(before) and not CONDITION.search(before)
+
+
+def asks(text, code):
+    """Whether a sentence's own words, outside code spans, hand a command over."""
+    prose = code.sub("", text).strip(" \t-*>:;,()")
+    if PERMISSION.search(prose) or leave(prose):
+        return False
+    return bool(ASKING.search(prose) or IMPERATIVE.search(prose) or LABEL.search(text))
+
+
+def mentioned(reply, at, code):
+    """Whether position `at` lies in quotation marks inside a sentence that goes on to say something about the quoted
+    words and asks nothing itself, so a bare quoted request still counts."""
+    masked = code.sub(lambda span: "_" * len(span.group()), reply)
+    quotes = [q.span() for q in QUOTED.finditer(masked)]
+    if not any(start < at < end for start, end in quotes):
+        return False
+    bare = reply
+    for start, end in quotes:
+        bare = bare[:start] + "_" * (end - start) + bare[end:]
+    close = next(end for start, end in quotes if start < at < end)
+    rest = sentence(bare[close:], 0, code)
+    return bool(re.search(r"[가-힣A-Za-z]", code.sub("", rest))) and not asks(sentence(bare, at, code), code)
+
+
 def handoff(reply):
     """The first span of the reply that hands over a command, else None."""
     code = re.compile(CODE, re.S)
@@ -108,18 +145,15 @@ def handoff(reply):
     if found:
         return reply[found.start():].strip().splitlines()[0][:80]
     for m in ASK.finditer(reply):
-        if reports(sentence(reply, m.start(), code), code):
+        if reports(sentence(reply, m.start(), code), code) or mentioned(reply, m.start(), code):
             continue
         if code.search(reply[max(0, m.start() - 200):m.end() + 200]):
             return reply[max(0, m.start() - 20):m.end() + 40].strip().replace("\n", " ")
     for m in VERB.finditer(reply):
         text = sentence(reply, m.start(), code)
-        if not code.search(text) or reports(text, code):
+        if not code.search(text) or reports(text, code) or mentioned(reply, m.start(), code):
             continue
-        prose = code.sub("", text).strip(" \t-*>:;,()")
-        if PERMISSION.search(prose):
-            continue
-        if ASKING.search(prose) or IMPERATIVE.search(prose) or LABEL.search(text):
+        if asks(text, code):
             return text.strip().replace("\n", " ")[:120]
     return None
 
