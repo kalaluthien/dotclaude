@@ -272,6 +272,7 @@ def shell_reads(chunks):
                for i, w in enumerate(words))
 
 
+@functools.lru_cache(maxsize=None)  # the texts of one call often share KEPT
 def data_words(kept):
     """The slash-free words, such as the `*` of `from h import *` or a word of a comment, that stand outside every quote
     in heredoc bodies no shell reads and nowhere else: the shell expands no glob in such a body and joins no word of it to
