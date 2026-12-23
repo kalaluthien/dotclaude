@@ -13,7 +13,6 @@ usage: refuse-downloads.py < hook-input.json
          there loads that folder's project skills, agents, hooks and MCP servers before any hook can refuse
 """
 import fnmatch
-import functools
 import json
 import os
 import re
@@ -91,17 +90,22 @@ def fold(path):
     return path.casefold() if sys.platform == "darwin" else path
 
 
-@functools.lru_cache(maxsize=None)  # one call names a path many times, and each resolve reads the disk
 def spellings(path):
     """The normalized path and the path with every symlink resolved, so `..` and a link into a folder both count."""
     return {fold(os.path.normpath(path)), fold(os.path.realpath(path))}
 
 
+RESOLVED = {}  # the spellings `inside` read, since each read asks the disk; `scans` recurses, so it reads afresh at its own depth
+
+
 def inside(path, protected):
     """The protected folder PATH lies in or equals, else None."""
     for folder in protected:
-        for f in spellings(folder):
-            if any(p == f or p.startswith(f.rstrip("/") + "/") for p in spellings(path)):
+        for name in (folder, path):
+            if name not in RESOLVED:
+                RESOLVED[name] = spellings(name)
+        for f in RESOLVED[folder]:
+            if any(p == f or p.startswith(f.rstrip("/") + "/") for p in RESOLVED[path]):
                 return folder
     return None
 
