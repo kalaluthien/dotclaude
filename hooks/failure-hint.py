@@ -21,6 +21,9 @@ HINTS = [
     (re.compile(r"^\s*(?:\\___)?exceeds complexity limits", re.M),
      "The tool shell's `grep` is ugrep, which refuses a wide `.\\{0,N\\}` window: call `/usr/bin/grep` with each repeat "
      "count at 255 or less, its cap."),
+    (re.compile(r"^fatal: ambiguous argument '[^':]*/[^':]*': unknown revision", re.M),
+     "If the call wrote `$ref:path`, zsh read the `:` and the path's first letter as a modifier (`:h` cuts the ref to its "
+     "folder), in double quotes too: write `${ref}:path`."),
 ]
 
 
