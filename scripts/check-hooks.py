@@ -120,6 +120,23 @@ def main():
         "crash: malformed JSON naming head": ("allowed", raw("ls | head -0", b'"')),
         "crash: non-UTF-8 bytes naming head": ("allowed", raw("ls | head -0 ", b'\xff"}}')),
     }
+    modifier = {
+        "a ref before a path in double quotes": ("refused", bash('git show "$ref:hooks/a.py"')),
+        "a ref before a path, bare": ("refused", bash("git show $ref:hooks/a.py | head -5")),
+        "in a loop inside a substitution": ("refused", bash('for r in main; do echo "$(git show "$r:teamwork/a.py" 2>/dev/null)"; done')),
+        "after a single quote closes": ("refused", bash("grep -v 'x' \"$ref:tools/a\"")),
+        "a positional parameter": ("refused", bash("git show $1:apps/a")),
+        "an apostrophe in double quotes": ("refused", bash('echo "it\'s"; git show $ref:hooks/a.py')),
+        "braces": ("allowed", bash('git show "${ref}:hooks/a.py"')),
+        "a letter that is no modifier": ("allowed", bash("git show $ref:docs/a.md")),
+        "a modifier alone": ("allowed", bash('cd $file:h; mv $file $file:t.bak; ls "$file:h/x"')),
+        "a modifier before a space": ("allowed", bash('echo "$f:t $(tail -n1 $f)"')),
+        "single quotes": ("allowed", bash("bash -c 'git show $ref:hooks/a.py'")),
+        "an escaped dollar": ("allowed", bash('echo "\\$ref:hooks/a.py"')),
+        "a heredoc body": ("allowed", bash("cat > m.rs <<'EOF'\n($t:type, $e:expr)\nEOF")),
+        "a comment": ("allowed", bash("ls # not $ref:hooks/a")),
+        "malformed JSON naming one": ("allowed", raw("git show $ref:hooks/a", b'"')),
+    }
     transcript = Path(tempfile.mkdtemp()) / "t.jsonl"
     transcript.write_text(json.dumps({"type": "user", "message": {"content": "update the plugin"}}) + "\n")
 
@@ -136,7 +153,7 @@ def main():
         "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
     }
     failed = 0
-    for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head)):
+    for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
         for name, (want, data) in cases.items():
             got = run(hook, data)[0]
             failed += got != want

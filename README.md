@@ -25,6 +25,7 @@ A hook is a script Claude Code runs at a set moment; you never call it. Each one
 | --- | --- | --- |
 | `kill-guard.py` | Before each shell command | Refuses a process kill by a broad name, such as `pkill -f cat`, which could stop every app; a kill by process number or exact name runs. |
 | `refuse-bsd-head.py` | Before each shell command | Refuses a `head` count that macOS `head` rejects, such as `head -0` or `head -n -3`, and names a valid form; `head -n 5` runs. |
+| `refuse-zsh-modifier.py` | Before each shell command | Refuses `$ref:homework/a`, whose `:h` zsh reads as a modifier that changes the value, and names `${ref}:homework/a`, which runs. |
 | `refuse-downloads.py` | Before Claude uses any tool (reads a file, runs a command), and when you send a message | Keeps the session out of your downloads and documents folders and any other protected folder, by any spelling of the path; [Protected folders](#protected-folders) lists what it misses. |
 | `failure-hint.py` | After a shell command fails | Adds the known fix for that error, so the next try is not a guess. |
 | `reply-language.py` | When a reply ends | Asks for a rewrite when a reply to a Korean message has no Korean or uses a banned word; the author's habit, so drop it if you do not write Korean. |
@@ -98,7 +99,7 @@ Clone into any folder outside `~/.claude`, so nothing there changes until you co
 
 1. `git clone --depth 1 https://github.com/kalaluthien/dotclaude`
 2. A skill: `mkdir -p ~/.claude/skills && cp -r dotclaude/skills/grill-me ~/.claude/skills/`
-3. A hook: `mkdir -p ~/.claude/hooks && cp dotclaude/hooks/kill-guard.py ~/.claude/hooks/`, then copy its entry from `settings.json.example` (the command that names it, under its event) into your `settings.json`. `refuse-bsd-head.py` also loads `kill-guard.py` from its own folder, so copy both.
+3. A hook: `mkdir -p ~/.claude/hooks && cp dotclaude/hooks/kill-guard.py ~/.claude/hooks/`, then copy its entry from `settings.json.example` (the command that names it, under its event) into your `settings.json`. `refuse-bsd-head.py` and `refuse-zsh-modifier.py` also load `kill-guard.py` from their own folder, so copy it with either.
 4. Edit what you copied; the skills and hooks hold the author's habits, such as Korean replies.
 
 ### Everything
