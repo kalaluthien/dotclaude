@@ -5,8 +5,8 @@ at most: a second stop (`stop_hook_active`), a refusal earlier in the turn, a co
 sentence only reports a run, done or not done: it ends in a past tense or a copula and
 holds no request or question word, since another sentence that hands a command over has its own match. A sentence
 naming a code span beside a run, type or paste verb is a hand-off when it is no such report and holds a request word
-or ends in an imperative. A sentence asking leave to act hands nothing over, and a reply naming a step on another machine
-or device no tool of the session reaches passes whole."""
+or ends in an imperative. A quoted request that the words after it quote passes, a sentence asking leave to act hands
+nothing over, and a reply naming a step on another machine or device no tool of the session reaches passes whole."""
 import json
 import re
 import sys
@@ -28,6 +28,13 @@ UNREACHABLE = re.compile(
 )
 # Asking leave to act ("고쳐도 될까요?") hands no command over.
 PERMISSION = re.compile(r"(?:어|아|여|해|워)도\s*(?:될|되|괜찮)\S*\s*[?？]?\s*$|\b(?:may|shall|should)\s+I\b", re.I)
+# Narrow allow forms: a reply they do not name stays blocked.
+QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’')
+# After a quote, or a list of quotes: words that quote it, or a particle that needs a report or a leave question.
+MARKER = re.compile(r"(?:(?:이?나|와|과|,)?\s*§+)*(?:처럼|같은|(?:이)?라[는고]|(?P<particle>[는가])(?=\s))")
+# The session's own act asked for, and the only run words such a question may hold beside quotes and code.
+LEAVE = re.compile(r"(?:전달할|고칠|드릴)까요[?？][\s*_)]*$")
+OWN_RUN = re.compile(r"(?:실행해|입력해|돌려)\s*드릴까요|입력[을이]\s*통과")
 ASKING = re.compile(
     r"주세|주시|주십|줘|드립|드려|부탁|바랍|세요|셔요|십시|시기|하시|하셔|셔야|보시|해\s*주|면\s*됩|야\s*합니|시겠|나요|까요|권장|권합|추천|볼\s*것|할\s*것|하는\s*것을|[?？]"
     r"|\b(?:please|you|your)\b",
@@ -101,6 +108,41 @@ def reports(text, code):
     return closed(prose.strip(" \t-*>:;,()")) and not ASKING.search(prose)
 
 
+def leave(prose):
+    """Whether a sentence only asks leave for the session's own act."""
+    end = LEAVE.search(prose)
+    if not end or ASKING.search(prose[: end.start()]):
+        return False
+    return all(OWN_RUN.match(prose, run.start()) for run in VERB.finditer(prose))
+
+
+def asks(text, code):
+    """Whether a sentence's own words, outside code spans, hand a command over."""
+    prose = code.sub("", text).strip(" \t-*>:;,()")
+    if PERMISSION.search(prose) or leave(prose):
+        return False
+    return bool(ASKING.search(prose) or IMPERATIVE.search(prose) or LABEL.search(text))
+
+
+def mentioned(reply, at, code):
+    """Whether position `at` lies in quotation marks that words right after them quote, in a sentence that asks
+    nothing itself."""
+    masked = code.sub(lambda span: "_" * len(span.group()), reply)
+    bare, close = reply, None
+    for quote in QUOTED.finditer(masked):
+        start, end = quote.span()
+        bare = bare[:start] + "§" * (end - start) + bare[end:]
+        if start < at < end:
+            close = end
+    marker = close and MARKER.match(bare, close)
+    if not marker:
+        return False
+    text = sentence(bare, at, code)
+    if marker["particle"] and not (reports(text, code) or leave(code.sub("", text))):
+        return False
+    return not asks(text, code)
+
+
 def handoff(reply):
     """The first span of the reply that hands over a command, else None."""
     code = re.compile(CODE, re.S)
@@ -108,18 +150,15 @@ def handoff(reply):
     if found:
         return reply[found.start():].strip().splitlines()[0][:80]
     for m in ASK.finditer(reply):
-        if reports(sentence(reply, m.start(), code), code):
+        if reports(sentence(reply, m.start(), code), code) or mentioned(reply, m.start(), code):
             continue
         if code.search(reply[max(0, m.start() - 200):m.end() + 200]):
             return reply[max(0, m.start() - 20):m.end() + 40].strip().replace("\n", " ")
     for m in VERB.finditer(reply):
         text = sentence(reply, m.start(), code)
-        if not code.search(text) or reports(text, code):
+        if not code.search(text) or reports(text, code) or mentioned(reply, m.start(), code):
             continue
-        prose = code.sub("", text).strip(" \t-*>:;,()")
-        if PERMISSION.search(prose):
-            continue
-        if ASKING.search(prose) or IMPERATIVE.search(prose) or LABEL.search(text):
+        if asks(text, code):
             return text.strip().replace("\n", " ")[:120]
     return None
 
