@@ -20,7 +20,7 @@ The higher rule wins a conflict.
 
 ## Language
 
-Write every sentence in every file and message, in English or Korean, in a verbal style, not a nominal one: let a verb carry the action, not a noun made from it.
+Write every sentence in every file and message, in English or Korean, in a verbal style, not a nominal one: let a verb carry the action, not a noun made from it. Word headers, catchphrases and the like plainly, never grandly.
 
 Write English in every file and every message between agents, but what the owner reads, `.html` documents included, in Korean, in the formal polite register (-습니다), as tables and lists:
 
