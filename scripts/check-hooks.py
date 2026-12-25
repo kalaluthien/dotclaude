@@ -206,6 +206,7 @@ def main():
         "a request word in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 실패해서 확인을 부탁합니다.")),
         "a second run in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `a.py`도 돌리는 편이 좋습니다.")),
         "a word to type in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `y`를 입력하는 편이 좋습니다.")),
+        "a need in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`이 필요합니다.")),
         "a run not made, then a better one": ("refused", stop("`check.py`는 돌려 보지 않습니다만 `a.py`가 좋습니다.")),
         "a run told in the plain form": ("refused", stop("`check.py`를 돌려 보니 `a.py`부터 고친다.")),
         "a run left open": ("refused", stop("`check.py`를 돌려 보니 `a.py`부터.")),

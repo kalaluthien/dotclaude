@@ -46,8 +46,8 @@ IMPERATIVE = re.compile(r"(?:어|아|려|라|줘|봐|해|요|시다|바람)[\s.!
 CLOSED = re.compile(r"([가-힣])(습니|니)?다[\s.!:;,)]*$")
 # The session's own run told in the present tense: what it showed, or that none is made.
 OWN_REPORT = re.compile(r"돌려\s*보(?:니(?=[\s,])|지\s*않습니다(?!\w))")
-# A run named after it, which the noun 입력 alone does not name.
-NEXT_RUN = re.compile(r"(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + ")")
+# A step named after it: another run, which the noun 입력 alone does not name, a need or an advice.
+NEXT_STEP = re.compile(r"필요|터미널|직접|차례|좋습|낫습|(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + ")")
 REFUSED = re.compile(r"denied|blocked|refused|not allowed|hook error|disabled|no such tool|requires approval|rejected|doesn't want to proceed|not permitted", re.I)
 INJECTED = re.compile(r"<(system-reminder|command-[\w-]+|task-notification|local-command-[\w-]+)>.*?</\1>", re.S)
 REASON = (
@@ -115,13 +115,13 @@ def reports(text, code):
 
 def own_report(reply, at, code):
     """Whether position `at` opens the session's own run in a sentence that only tells it: closed in a polite present,
-    with no request word and no run named after it."""
+    with no request word and no step named after it."""
     own = OWN_REPORT.match(reply, at)
     if not own:
         return False
     prose = code.sub("", sentence(reply, at, code)).strip(" \t-*>:;,()")
     end = CLOSED.search(prose)
-    return bool(end and end.group(2)) and not ASKING.search(prose) and not NEXT_RUN.search(prose.rpartition(own.group())[2])
+    return bool(end and end.group(2)) and not ASKING.search(prose) and not NEXT_STEP.search(prose.rpartition(own.group())[2])
 
 
 def leave(prose):
