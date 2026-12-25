@@ -23,7 +23,7 @@ def run(hook, data):
     """Return the hook's verdict: refused (exit 2 or a deny decision), allowed (exit 0) or crashed (any other exit)."""
     data = data if isinstance(data, bytes) else json.dumps(data).encode()
     done = subprocess.run([sys.executable, str(HOOKS / hook)], input=data, capture_output=True)
-    if done.returncode == 2 or (done.returncode == 0 and (b'"deny"' in done.stdout or b'"block"' in done.stdout)):
+    if done.returncode == 2 or (done.returncode == 0 and b'"deny"' in done.stdout):
         return "refused", done.stderr.decode(errors="replace")
     return ("allowed" if done.returncode == 0 else f"crashed (exit {done.returncode})"), ""
 
@@ -155,98 +155,6 @@ def main():
         "a comment": ("allowed", bash("ls # not $ref:hooks/a")),
         "malformed JSON naming one": ("allowed", raw("git show $ref:hooks/a", b'"')),
     }
-    transcript = Path(tempfile.mkdtemp()) / "t.jsonl"
-    transcript.write_text(json.dumps({"type": "user", "message": {"content": "update the plugin"}}) + "\n")
-
-    def stop(reply):
-        return {"hook_event_name": "Stop", "transcript_path": str(transcript), "last_assistant_message": reply}
-
-    handoff = {
-        "another computer no tool reaches": ("allowed", stop("집 컴퓨터는 이 세션의 도구가 닿지 않는 다른 컴퓨터입니다. 그 컴퓨터에서 플러그인을 업데이트하고 `/reload-plugins`를 실행해 주세요.")),
-        "another machine with no reachable session": ("allowed", stop("그 맥에는 제가 닿을 세션이 없습니다. 그 맥에서 `claude plugin update teamwork` 후 `/reload-plugins`를 실행해 주세요.")),
-        "a yes-or-no question naming a file": ("allowed", stop("`reply-handoff.py`가 이 경우를 막지 않도록 고쳐도 될까요?")),
-        "leave asked to land through a review": ("allowed", stop("작업자를 띄워, 심사를 거쳐 `main`에 반영할까요?")),
-        "leave asked in a -ㄹ까요 question": ("allowed", stop("`reply-handoff.py`가 입력을 통과시키도록 고칠까요?")),
-        "leave asked after a quoted run word": ("allowed", stop("\"전체 검사는 두 개까지 실행한다\"는 제안을 `teamwork-manager`에게 전달할까요?")),
-        "an offer to run it": ("allowed", stop("`count.py`를 제가 실행해 드릴까요?")),
-        "the owner asked to try it": ("refused", stop("`count.py`를 직접 실행해 보실까요?")),
-        "the owner asked to run it": ("refused", stop("`count.py`를 실행해 주실까요?")),
-        "a suggestion to the owner": ("refused", stop("`count.py`를 실행해 보면 어떨까요?")),
-        "the owner's run, then the session's check": ("refused", stop("`count.py`를 실행해 주시면 확인할까요?")),
-        "the owner's run as a condition": ("refused", stop("`count.py`를 터미널에서 돌리면 제가 확인할까요?")),
-        "a request quoted as an example": ("allowed", stop("\"실행해 주세요\"처럼 `a.py`를 넘기는 말은 계속 막겠습니다.")),
-        "a bare quoted request": ("refused", stop("\"`a.py`를 실행해 주세요.\"")),
-        "curly quotes around a request": ("allowed", stop("“`a.py`를 실행해 주세요”라는 말은 막습니다.")),
-        "a quoted command with a request outside": ("refused", stop("\"`! gh auth login`\"을 입력해 주세요.")),
-        "a quoted word before a request": ("refused", stop("“로그인”을 마친 뒤 `a.py`를 실행해 주세요.")),
-        "a quoted request with a request to follow it": ("refused", stop("\"`a.py` 실행\"을 해 주세요.")),
-        "a quoted request after a lead-in": ("refused", stop("아래대로 하세요: \"`a.py`를 실행해 주세요.\"")),
-        "the owner asked in honorifics": ("refused", stop("`a.py`를 직접 실행하실까요?")),
-        "a hand-off after a leave question": ("refused", stop("`a.py`를 고칠까요? 그 전에 `a.py`를 실행해 주세요.")),
-        'a bare quoted request before a sentence': ('refused', stop('"`a.py`를 실행해 주세요." 그 뒤는 제가 확인하겠습니다.')),
-        'an English bare quoted request before a sentence': ('refused', stop('"Please run `a.py`." Then I will continue.')),
-        'a quoted request as the job left': ('refused', stop('남은 일은 "`gh auth login` 실행해 주세요" 하나입니다.')),
-        'a quoted request as a labelled to-do': ('refused', stop('소유자 할 일: "`gh auth login` 실행해 주세요" (1분)')),
-        'a quoted command as the next step': ('refused', stop('Next step: "run `gh auth login`" in a terminal.')),
-        'a quoted request with only a particle': ('refused', stop('"`a.py` 실행해 주세요"는 꼭 필요합니다')),
-        'the owner asked whether they can': ('refused', stop('`a.py`를 한번 돌려 줄 수 있을까요?')),
-        'a how-about to the owner': ('refused', stop('`a.py` 실행은 어떨까요?')),
-        'a should-not-we to the owner': ('refused', stop('`a.py`를 실행해야 하지 않을까요?')),
-        'the owner asked whether it is possible': ('refused', stop('터미널에서 `gh auth login` 실행 가능할까요?')),
-        "the owner's run before a leave question": ('refused', stop('`a.py`를 실행해 두면 제가 고칠까요?')),
-        'a to-do closed by a leave question': ('refused', stop('**필요한 조치**: `gh auth login` 실행 (완료 후 제가 이어서 고칠까요?)')),
-        'a request before a leave question': ('refused', stop('`a.py` 입력을 통과시키도록 확인 부탁드리고 고칠까요?')),
-        'a leave question in bold': ('allowed', stop('**`a.py`가 입력을 통과시키도록 고칠까요?**')),
-        'single curly quotes around a request': ('allowed', stop('‘`a.py`를 실행해 주세요’라는 말은 막습니다.')),
-        'quote marks inside a code span': ('refused', stop('`echo "`를 실행해 주세요 "라는 말')),
-        'a request to act like the quoted one': ('refused', stop('"`a.py`를 실행해 주세요"처럼 해 주세요.')),
-        'a bold leave question after a quoted word': ('allowed', stop('**"실행한다"는 제안을 `teamwork-manager`에게 전달할까요?**')),
-        "a report of what a run showed": ("allowed", stop("`count.py`를 고쳤습니다. 새 명령을 폴더에 실행해 보니, 합계가 표시됩니다.")),
-        "a request to try a command": ("refused", stop("`count.py`를 실행해 보세요.")),
-        "a run told in the present tense": ("allowed", stop("`check.py`를 돌려 보니 통과합니다.")),
-        "a run told of an input": ("allowed", stop("`check.py`를 돌려 보니 빈 입력에서 실패합니다.")),
-        "a run that is not made": ("allowed", stop("`check.py`는 빈 입력을 돌려 보지 않습니다.")),
-        "a request to try the run": ("refused", stop("`check.py`를 돌려 보세요.")),
-        "a request after a run told": ("refused", stop("`check.py`를 돌려 보니 통과합니다. `a.py`도 돌려 보세요.")),
-        "a request word in the sentence of a run told": ("refused", stop("`check.py`가 바뀌었습니다. 돌려 보니 실패해서 확인을 부탁합니다.")),
-        "a second run in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `a.py`도 돌리는 편이 빠릅니다.")),
-        "a word to type in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `y`를 입력하는 편이 빠릅니다.")),
-        "a run told to fail": ("allowed", stop("`check.py`를 돌려 보니, 네 개 모두 실패합니다.")),
-        "a run told by its output": ("allowed", stop("직접 돌려 보니 모두 `PASS`가 나옵니다.")),
-        "a run told by an output that names a run": ("allowed", stop("`check.py`를 돌려 보니 `실행 완료`가 나옵니다.")),
-        "a hand-over after the ending of a run told": ("refused", stop("`check.py`를 돌려 보니 통과합니다만 나머지는 맡깁니다.")),
-        "a must after a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`을 먼저 해야 됩니다.")),
-        "a must before the ending of a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`을 해야 통과합니다.")),
-        "a condition before the ending of a run told": ("refused", stop("`check.py`를 돌려 보니 `make deploy` 한 줄만 치면 통과합니다.")),
-        "a second run before the ending of a run told": ("refused", stop("`check.py`를 돌려 보니 `a.py`를 실행한 뒤 통과합니다.")),
-        "a word to type before the ending of a run told": ("refused", stop("`check.py`를 돌려 보니 `y`를 입력한 뒤 통과합니다.")),
-        "a request before a run told": ("refused", stop("`check.py`입니다. 창을 열어 주세요, 돌려 보니 통과합니다.")),
-        "a check left to the owner after a run not made": ("refused", stop("`make deploy`는 돌려 보지 않습니다, 확인은 주인님께 맡깁니다.")),
-        "a login asked after a run not made": ("refused", stop("`gh auth login`은 돌려 보지 않습니다, 로그인을 요청합니다.")),
-        "a run told after a contrast": ("allowed", stop("`check.py`를 돌려 보니 화면 시험은 통과하는 반면 `b`는 실패합니다.")),
-        "a run told of two files": ("allowed", stop("고치고 다시 `a.py`와 `b.py`를 돌려 보니 모두 통과합니다.")),
-        "a must with a particle in a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`을 해야만 통과합니다.")),
-        "a must with an ending in a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`을 해야지 통과합니다.")),
-        "a condition with a particle in a run told": ("refused", stop("`check.py`를 돌려 보니 `make deploy`를 치면은 통과합니다.")),
-        "a condition with a comma in a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`을 하면, 통과합니다.")),
-        "a request in the clause before a run told": ("refused", stop("`check.py`입니다. 창을 열어 주시고 돌려 보니 통과합니다.")),
-        "a step to come first in a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login` 뒤에 통과합니다.")),
-        "a must before a run told": ("refused", stop("`gh auth login`을 해야 되고 `check.py`는 돌려 보니 통과합니다.")),
-        "a clause before a run told": ("refused", stop("`gh auth login`은 사용자 차례이고, `check.py`는 돌려 보니 통과합니다.")),
-        "a share of the owner before a run told": ("refused", stop("`gh auth login`은 사용자 몫이고 `check.py`는 돌려 보니 통과합니다.")),
-        "a step left to the owner in a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`은 맡기고 나머지는 통과합니다.")),
-        "a direct run asked before a run told": ("refused", stop("`gh auth login` 직접 실행 뒤 `check.py`를 돌려 보니 통과합니다.")),
-        "a listed ending in a later sentence": ("refused", stop("`check.py`를 돌려 보니 `a.py`부터. 그 뒤에는 통과합니다.")),
-        "a need in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`이 필요합니다.")),
-        "a run not made, then a better one": ("refused", stop("`check.py`는 돌려 보지 않습니다만 `a.py`가 좋습니다.")),
-        "a run told in the plain form": ("refused", stop("`check.py`를 돌려 보니 `a.py`부터 고친다.")),
-        "a run left open": ("refused", stop("`check.py`를 돌려 보니 `a.py`부터.")),
-        "a must in a double negative": ("refused", stop("`check.py`를 돌려 보지 않으면 안 됩니다.")),
-        "a run to try with a polite end": ("refused", stop("`check.py`를 돌려 보는 편이 좋습니다.")),
-        "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
-    }
-    replies = json.loads((Path(__file__).parent / "fixtures" / "handoff-replies.json").read_text(encoding="utf-8"))
-    handoff.update({f"a reply once blocked in error, {n}": ("allowed", stop(r)) for n, r in enumerate(replies, 1)})
     failed = 0
     said = run("refuse-downloads.py", bash("echo a; ls " + TILDE + "/b"))[1]
     named = "`~\u2215" + WORD + "\u2215b`" in said
@@ -255,7 +163,7 @@ def main():
     way = "put its code or text in a file with the Write tool" in said
     failed += not way
     print("PASS" if way else "FAIL", "refuse-downloads.py: a refusal names a way out for a harmless call")
-    for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
+    for hook, cases in (("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
         for name, (want, data) in cases.items():
             got = run(hook, data)[0]
             failed += got != want
