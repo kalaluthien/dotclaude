@@ -20,11 +20,14 @@ The higher rule wins a conflict.
 
 ## Language
 
+Write every sentence in every file and message, in English or Korean, in a verbal style, not a nominal one: let a verb carry the action, not a noun made from it.
+
 Write English in every file and every message between agents, but what the owner reads, `.html` documents included, in Korean, in the formal polite register (-습니다), as tables and lists:
 
 - Put what the owner must do first, and ask one question at a time; an `AskUserQuestion` call may carry several.
 - Name who acts, in the active voice.
 - Keep a sentence to about 20 words and one idea.
+- In an answer, include the keywords, and write plain, easy sentences of low information density, without complex semantics.
 - Name one thing with one word.
 - Write a technical term as an English abbreviation (OS), else a Sino-Korean word (의존성 주입), else a transliteration with the English beside it (프롬프트(prompt)); a UI element in English.
 - Use no label made up in the session (E1, Q5).
