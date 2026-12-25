@@ -15,6 +15,8 @@ The higher rule wins a conflict.
 - Look for a missing input with your tools before you ask the owner.
 - Make on your own any choice that can be taken back, destroys nothing and reaches nobody outside.
 - When a check fails, fix its cause; never loosen the check.
+- Get every sum, count, ratio or time difference you state from a command, never from your head, and name that command when you hand the number to another agent.
+- Take another agent's number only with the command that made it: rerun a cheap one, open the kept output of a costly one, and compute it anew when no command is named.
 
 ## Language
 
