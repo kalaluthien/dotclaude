@@ -44,9 +44,12 @@ ASKING = re.compile(
 LABEL = re.compile(r"(?:실행|입력|붙여\s*넣기)\s*[:!]")
 IMPERATIVE = re.compile(r"(?:어|아|려|라|줘|봐|해|요|시다|바람)[\s.!]*$")
 CLOSED = re.compile(r"([가-힣])(습니|니)?다[\s.!:;,)]*$")
-# The session's own run told in the present tense, up to the sentence's end: that none is made, or what it showed, by an
-# ending met so far, with no condition (면, 야) and no other run between, which the noun 입력 alone does not name.
-TOLD = re.compile(r"돌려\s*보(?:지\s*않습니다\W*$|니(?!.*(?:[면야][\s,]|(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + r"))).*(?:통과합|실패합|나옵)니다\W*$)")
+# A whole sentence that tells the session's own run in the present tense: that none is made, or what it showed, by an
+# ending met so far.
+TOLD = re.compile(r"(?P<before>.*)돌려\s*보(?:지\s*않습니다|니,?(?P<shown>.*)(?:통과합|실패합|나옵)니다)\W*", re.S)
+# What such a sentence never holds beside the run, as it may hand a step over: a second clause after a comma, a condition
+# (면, 야) in any form, a share of the owner's, or another run, which the noun 입력 alone does not name.
+BESIDE = re.compile(r",|야|(?<![화반])면|몫|맡|(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + ")")
 REFUSED = re.compile(r"denied|blocked|refused|not allowed|hook error|disabled|no such tool|requires approval|rejected|doesn't want to proceed|not permitted", re.I)
 INJECTED = re.compile(r"<(system-reminder|command-[\w-]+|task-notification|local-command-[\w-]+)>.*?</\1>", re.S)
 REASON = (
@@ -112,10 +115,11 @@ def reports(text, code):
     return closed(prose.strip(" \t-*>:;,()")) and not ASKING.search(prose)
 
 
-def told(reply, at, code):
-    """Whether position `at` opens a run of the session's own that the rest of its sentence only tells."""
-    rest = code.sub("", sentence(reply[at:], 0, code))
-    return bool(TOLD.match(rest)) and not ASKING.search(code.sub("", sentence(reply, at, code)))
+def told(text, code):
+    """Whether a whole sentence only tells a run of the session's own."""
+    prose = code.sub("", text)
+    run = TOLD.fullmatch(prose)
+    return bool(run) and not ASKING.search(prose) and not any(BESIDE.search(part or "") for part in run.groups())
 
 
 def leave(prose):
@@ -160,7 +164,8 @@ def handoff(reply):
     if found:
         return reply[found.start():].strip().splitlines()[0][:80]
     for m in ASK.finditer(reply):
-        if reports(sentence(reply, m.start(), code), code) or mentioned(reply, m.start(), code) or told(reply, m.start(), code):
+        text = sentence(reply, m.start(), code)
+        if reports(text, code) or told(text, code) or mentioned(reply, m.start(), code):
             continue
         if code.search(reply[max(0, m.start() - 200):m.end() + 200]):
             return reply[max(0, m.start() - 20):m.end() + 40].strip().replace("\n", " ")
