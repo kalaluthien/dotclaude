@@ -3,7 +3,8 @@
 code span) when no tool call of the turn was refused, since a tool the session holds can run it. The block repeats once
 at most: a second stop (`stop_hook_active`), a refusal earlier in the turn, a compaction inside it included, or any error passes. A match passes when its own
 sentence only reports a run, done or not done: it ends in a past tense or a copula and
-holds no request or question word, since another sentence that hands a command over has its own match. A sentence
+holds no request or question word, since another sentence that hands a command over has its own match; so does the session's own
+돌려 보니 or 돌려 보지 않습니다 told in the present tense. A sentence
 naming a code span beside a run, type or paste verb is a hand-off when it is no such report and holds a request word
 or ends in an imperative. A quoted request that the words after it quote passes, a sentence asking leave to act hands
 nothing over, and a reply naming a step on another machine or device no tool of the session reaches passes whole."""
@@ -43,6 +44,10 @@ ASKING = re.compile(
 LABEL = re.compile(r"(?:실행|입력|붙여\s*넣기)\s*[:!]")
 IMPERATIVE = re.compile(r"(?:어|아|려|라|줘|봐|해|요|시다|바람)[\s.!]*$")
 CLOSED = re.compile(r"([가-힣])(습니|니)?다[\s.!:;,)]*$")
+# The session's own run told in the present tense: what it showed, or that none is made.
+OWN_REPORT = re.compile(r"돌려\s*보(?:니(?=[\s,])|지\s*않습니다(?!\w))")
+# A run named after it, which the noun 입력 alone does not name.
+NEXT_RUN = re.compile(r"(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + ")")
 REFUSED = re.compile(r"denied|blocked|refused|not allowed|hook error|disabled|no such tool|requires approval|rejected|doesn't want to proceed|not permitted", re.I)
 INJECTED = re.compile(r"<(system-reminder|command-[\w-]+|task-notification|local-command-[\w-]+)>.*?</\1>", re.S)
 REASON = (
@@ -108,6 +113,17 @@ def reports(text, code):
     return closed(prose.strip(" \t-*>:;,()")) and not ASKING.search(prose)
 
 
+def own_report(reply, at, code):
+    """Whether position `at` opens the session's own run in a sentence that only tells it: closed in a polite present,
+    with no request word and no run named after it."""
+    own = OWN_REPORT.match(reply, at)
+    if not own:
+        return False
+    prose = code.sub("", sentence(reply, at, code)).strip(" \t-*>:;,()")
+    end = CLOSED.search(prose)
+    return bool(end and end.group(2)) and not ASKING.search(prose) and not NEXT_RUN.search(prose.rpartition(own.group())[2])
+
+
 def leave(prose):
     """Whether a sentence only asks leave for the session's own act."""
     end = LEAVE.search(prose)
@@ -150,7 +166,7 @@ def handoff(reply):
     if found:
         return reply[found.start():].strip().splitlines()[0][:80]
     for m in ASK.finditer(reply):
-        if reports(sentence(reply, m.start(), code), code) or mentioned(reply, m.start(), code):
+        if reports(sentence(reply, m.start(), code), code) or mentioned(reply, m.start(), code) or own_report(reply, m.start(), code):
             continue
         if code.search(reply[max(0, m.start() - 200):m.end() + 200]):
             return reply[max(0, m.start() - 20):m.end() + 40].strip().replace("\n", " ")

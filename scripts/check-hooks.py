@@ -52,6 +52,7 @@ def registered_head_verdict():
 def main():
     message = run("refuse-downloads.py", bash("ls " + DOWN))[1].strip()
     fixture = json.loads((Path(__file__).parent / "fixtures" / "refused-1693.json").read_text())["tool_input"]["command"]
+    home = "from pathlib import Path; p = Path.home()"
     downloads = {
         "heredoc slash with quoted shell name": ("allowed", bash(f"cat > p.py <<{Q}EOF{Q}\ntree = a / b\nEOF\ngrep -n {Q}def sh(){Q} f.py\n")),
         "judge harness": ("allowed", bash(f"mkdir -p /private/tmp/s && cat > /private/tmp/s/h.py <<{Q}EOF{Q}\nimport os, sys\nargs = [*sys.argv[1:]]\nprint(*args)\ndef f(*, k): return k * 2\nfind = lambda d: d\ntree = find(a) / b\nEOF\ncd {HOME}/workspace/plugins/.claude/worktrees/w && HOME=/private/tmp/s/home python3 /private/tmp/s/h.py {Q}sh -c{Q}\n")),
@@ -72,6 +73,18 @@ def main():
         "bash heredoc find /": ("refused", bash("bash <<EOF\nfind / -name x\nEOF")),
         "sh -c find ~": ("refused", bash(f"sh -c {Q}find ~ -name x{Q}")),
         "Read tool on a file in the folder": ("refused", {"hook_event_name": "PreToolUse", "tool_name": "Read", "tool_input": {"file_path": DOWN + "/a.txt"}, "cwd": "/private/tmp"}),
+        "python -c arithmetic beside the home folder": ("allowed", bash(f"python3 -c {Q}{home}; print(2 ** 3){Q}")),
+        "python -c product of names in double quotes": ("allowed", bash(f"python3 -B -c \"{home}; a = b = 2; a *= 3; print(a * b)\"")),
+        "python -c arithmetic on a later line": ("allowed", bash(f"cd /private/tmp && python3 -c {Q}{home}\na = 2\nprint(a * a, 2 ** 3){Q} | cat")),
+        "python -c glob of home beside arithmetic": ("refused", bash(f"python3 -c {Q}{home}; print(2 ** 3, list(p.glob(\"*\"))){Q}")),
+        "python -c rglob of home beside arithmetic": ("refused", bash(f"python3 -c \"{home}; print(2 ** 3, list(p.rglob('*')))\"")),
+        "python -c glob of home": ("refused", bash(f"python3 -c {Q}{home}; print(list(p.glob(\"*\"))){Q}")),
+        "python -c star import beside the home folder": ("refused", bash(f"python3 -c {Q}from h import *; {home}{Q}")),
+        "shell star after python -c arithmetic": ("refused", bash(f"python3 -c {Q}{home}; print(2 ** 3){Q} *")),
+        "escaped star after python -c arithmetic": ("refused", bash(f"python3 -c {Q}{home}; print(2 ** 3){Q} \\*")),
+        "shell words in python -c quotes": ("refused", bash(f"python3 -c {Q}cd $HOME; ls 2 * 3{Q}")),
+        "arithmetic in sh -c quotes": ("refused", bash(f"sh -c {Q}echo $HOME; ls 2 * 3{Q}")),
+        "ls ~/*": ("refused", bash("ls ~/*")),
         "huge harmless command": ("allowed", bash("echo " + "a " * 200000)),
         "crash: malformed JSON naming the folder": ("refused", raw(f"cat {TILDE}/x", b'"')),
         "crash: malformed JSON naming nothing": ("allowed", raw("ls", b'"')),
@@ -185,6 +198,19 @@ def main():
         'a bold leave question after a quoted word': ('allowed', stop('**"실행한다"는 제안을 `teamwork-manager`에게 전달할까요?**')),
         "a report of what a run showed": ("allowed", stop("`count.py`를 고쳤습니다. 새 명령을 폴더에 실행해 보니, 합계가 표시됩니다.")),
         "a request to try a command": ("refused", stop("`count.py`를 실행해 보세요.")),
+        "a run told in the present tense": ("allowed", stop("`check.py`를 돌려 보니 통과합니다.")),
+        "a run told of an input": ("allowed", stop("`check.py`를 돌려 보니 빈 입력에서 실패합니다.")),
+        "a run that is not made": ("allowed", stop("`check.py`는 빈 입력을 돌려 보지 않습니다.")),
+        "a request to try the run": ("refused", stop("`check.py`를 돌려 보세요.")),
+        "a request after a run told": ("refused", stop("`check.py`를 돌려 보니 통과합니다. `a.py`도 돌려 보세요.")),
+        "a request word in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 실패해서 확인을 부탁합니다.")),
+        "a second run in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `a.py`도 돌리는 편이 좋습니다.")),
+        "a word to type in the sentence of a run told": ("refused", stop("`check.py`를 돌려 보니 `y`를 입력하는 편이 좋습니다.")),
+        "a run not made, then a better one": ("refused", stop("`check.py`는 돌려 보지 않습니다만 `a.py`가 좋습니다.")),
+        "a run told in the plain form": ("refused", stop("`check.py`를 돌려 보니 `a.py`부터 고친다.")),
+        "a run left open": ("refused", stop("`check.py`를 돌려 보니 `a.py`부터.")),
+        "a must in a double negative": ("refused", stop("`check.py`를 돌려 보지 않으면 안 됩니다.")),
+        "a run to try with a polite end": ("refused", stop("`check.py`를 돌려 보는 편이 좋습니다.")),
         "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
     }
     replies = json.loads((Path(__file__).parent / "fixtures" / "handoff-replies.json").read_text(encoding="utf-8"))
@@ -194,6 +220,9 @@ def main():
     named = "`~\u2215" + WORD + "\u2215b`" in said
     failed += not named
     print("PASS" if named else "FAIL", "refuse-downloads.py: a refusal names the word it took for a protected path")
+    way = "put its code or text in a file with the Write tool" in said
+    failed += not way
+    print("PASS" if way else "FAIL", "refuse-downloads.py: a refusal names a way out for a harmless call")
     for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
         for name, (want, data) in cases.items():
             got = run(hook, data)[0]
