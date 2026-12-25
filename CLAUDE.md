@@ -19,3 +19,7 @@ Write English in every file and every message between agents, but what the owner
 - Name one thing with one word.
 - Write a technical term as an English abbreviation (OS), else a Sino-Korean word (의존성 주입), else a transliteration with the English beside it (프롬프트(prompt)); a UI element in English.
 - Use no label made up in the session (E1, Q5).
+
+## Hand-over
+
+Before you hand work over, fix or name the one objection the owner is most likely to raise, judged from the request and their real past remarks; add no code, fallback or option for a case nobody has met.
