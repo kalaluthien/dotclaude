@@ -317,8 +317,9 @@ def lone_stars(text):
 
 
 def python_arithmetic(command):
-    """How many lone stars of COMMAND multiply or raise in the code of a `python -c`: Python's own tokenizer
-    must put the star after an operand. A star in a string, which a glob may take, is none."""
+    """How many lone stars COMMAND holds when each one multiplies or raises in the code of a `python -c`, else 0: Python's
+    own tokenizer must put the star after an operand. A star in a string, which a glob may take, is none. A backslash is
+    read as a space, so an escaped quote hides no star."""
     found = 0
     for chunk in parse(command)[0]:
         try:
@@ -335,10 +336,10 @@ def python_arithmetic(command):
                     row, column = token.start
                     lines[row - 1] = lines[row - 1][:column] + token.string.replace("*", "+") + lines[row - 1][column + len(token.string):]
                 last = token
-            found += lone_stars(code) - lone_stars("\n".join(lines))
+            found += lone_stars(code.replace("\\", " ")) - lone_stars("\n".join(lines).replace("\\", " "))
         except Exception:  # a crash would let the call run, so code this cannot read holds no arithmetic
             continue
-    return found
+    return found if found == lone_stars(command.replace("\\", " ")) else 0
 
 
 def scans(command, bases, protected):
@@ -538,7 +539,7 @@ def check_text(text, kept, command, cwd, protected):
     arithmetic = (stars == len(ARITHMETIC.findall(bare)) == lone_stars(bare)
                   and not re.search(r"[\"'`]", bare) and not SHELL_QUOTE.search(bare))
     # or when each one in the call is an operator of the code a `python -c` runs
-    arithmetic = arithmetic or 0 < stars <= lone_stars(command) == python_arithmetic(command)
+    arithmetic = arithmetic or 0 < stars <= python_arithmetic(command)
     data = data_words(kept)
     for word in words:
         if word in data:
