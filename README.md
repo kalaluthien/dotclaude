@@ -29,7 +29,6 @@ A hook is a script Claude Code runs at a set moment; you never call it. Each one
 | `refuse-downloads.py` | Before Claude uses any tool (reads a file, runs a command), and when you send a message | Keeps the session out of your downloads and documents folders and any other protected folder, by any spelling of the path; [Protected folders](#protected-folders) lists what it misses. |
 | `failure-hint.py` | After a shell command fails | Adds the known fix for that error, so the next try is not a guess. |
 | `reply-language.py` | When a reply ends | Asks for a rewrite when a reply to a Korean message has no Korean or uses a banned word; the author's habit, so drop it if you do not write Korean. |
-| `reply-handoff.py` | When a reply ends | Sends the reply back when it asks you to run a command yourself that Claude could have run, so Claude runs it instead. |
 | `herdr-agent-state.sh` | When a session starts, and again after `/resume`, `/clear`, `/compact` or a fork | Tells herdr, a terminal workspace app that runs several sessions side by side, which session runs in which of its panels; does nothing outside herdr. |
 
 ## Other parts

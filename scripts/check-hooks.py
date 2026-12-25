@@ -23,7 +23,7 @@ def run(hook, data):
     """Return the hook's verdict: refused (exit 2 or a deny decision), allowed (exit 0) or crashed (any other exit)."""
     data = data if isinstance(data, bytes) else json.dumps(data).encode()
     done = subprocess.run([sys.executable, str(HOOKS / hook)], input=data, capture_output=True)
-    if done.returncode == 2 or (done.returncode == 0 and (b'"deny"' in done.stdout or b'"block"' in done.stdout)):
+    if done.returncode == 2 or (done.returncode == 0 and b'"deny"' in done.stdout):
         return "refused", done.stderr.decode(errors="replace")
     return ("allowed" if done.returncode == 0 else f"crashed (exit {done.returncode})"), ""
 
@@ -52,6 +52,7 @@ def registered_head_verdict():
 def main():
     message = run("refuse-downloads.py", bash("ls " + DOWN))[1].strip()
     fixture = json.loads((Path(__file__).parent / "fixtures" / "refused-1693.json").read_text())["tool_input"]["command"]
+    home = "from pathlib import Path; p = Path.home()"
     downloads = {
         "heredoc slash with quoted shell name": ("allowed", bash(f"cat > p.py <<{Q}EOF{Q}\ntree = a / b\nEOF\ngrep -n {Q}def sh(){Q} f.py\n")),
         "judge harness": ("allowed", bash(f"mkdir -p /private/tmp/s && cat > /private/tmp/s/h.py <<{Q}EOF{Q}\nimport os, sys\nargs = [*sys.argv[1:]]\nprint(*args)\ndef f(*, k): return k * 2\nfind = lambda d: d\ntree = find(a) / b\nEOF\ncd {HOME}/workspace/plugins/.claude/worktrees/w && HOME=/private/tmp/s/home python3 /private/tmp/s/h.py {Q}sh -c{Q}\n")),
@@ -72,6 +73,27 @@ def main():
         "bash heredoc find /": ("refused", bash("bash <<EOF\nfind / -name x\nEOF")),
         "sh -c find ~": ("refused", bash(f"sh -c {Q}find ~ -name x{Q}")),
         "Read tool on a file in the folder": ("refused", {"hook_event_name": "PreToolUse", "tool_name": "Read", "tool_input": {"file_path": DOWN + "/a.txt"}, "cwd": "/private/tmp"}),
+        "python -c arithmetic beside the home folder": ("allowed", bash(f"python3 -c {Q}{home}; print(2 ** 3){Q}")),
+        "python -c product of names in double quotes": ("allowed", bash(f"python3 -B -c \"{home}; a = b = 2; a *= 3; print(a * b)\"")),
+        "python -c arithmetic on a later line": ("allowed", bash(f"cd /private/tmp && python3 -c {Q}{home}\na = 2\nprint(a * a, 2 ** 3){Q} | cat")),
+        "python -c string times a number": ("allowed", bash(f"/usr/bin/python3 -c {Q}{home}; n = 2; print(\"=\" * 40, f\"{{n}}\" * n, (n + 1) * n, [n] * n){Q}")),
+        "python -W and -X values before -c": ("allowed", bash(f"python3 -W ignore -X utf8 -c {Q}{home}; print(2 ** 3){Q}")),
+        "arithmetic handed to a python script": ("refused", bash(f"python3 a.py {Q}2 * 3{Q} $HOME/x")),
+        "python -c glob of home beside arithmetic": ("refused", bash(f"python3 -c {Q}{home}; print(2 ** 3, list(p.glob(\"*\"))){Q}")),
+        "python -c rglob of home beside arithmetic": ("refused", bash(f"python3 -c \"{home}; print(2 ** 3, list(p.rglob('*')))\"")),
+        "python -c glob of home": ("refused", bash(f"python3 -c {Q}{home}; print(list(p.glob(\"*\"))){Q}")),
+        "python -c escaped glob beside arithmetic": ("refused", bash(f'python3 -c "{home}; print(2 ** 3, list(p.glob(\\"*\\")))"')),
+        "python -c glob beside an escaped string repeated": ("refused", bash(f"python3 -c \"{home}; print(len('ab')*\\\"-\\\"); print(list(p.rglob('*')))\"")),
+        "python -c glob in a second call": ("refused", bash(f"python3 -c \"print(len('ab')*\\\"-\\\")\"; python3 -c \"{home}; print(list(p.glob('*')))\"")),
+        "python -c escaped string repeated": ("allowed", bash(f"python3 -c \"{home}; print(len('ab')*\\\"-\\\", 2 ** 3)\"")),
+        "python -c star import beside the home folder": ("refused", bash(f"python3 -c {Q}from h import *; {home}{Q}")),
+        "python -c bare star in a signature": ("refused", bash(f"python3 -c {Q}{home}\ndef f(*, k): return k{Q}")),
+        "python -c bare star after a comma": ("refused", bash(f"python3 -c {Q}{home}\ndef f(a, *, k): return k{Q}")),
+        "shell star after python -c arithmetic": ("refused", bash(f"python3 -c {Q}{home}; print(2 ** 3){Q} *")),
+        "escaped star after python -c arithmetic": ("refused", bash(f"python3 -c {Q}{home}; print(2 ** 3){Q} \\*")),
+        "shell words in python -c quotes": ("refused", bash(f"python3 -c {Q}cd $HOME; ls 2 * 3{Q}")),
+        "arithmetic in sh -c quotes": ("refused", bash(f"sh -c {Q}echo $HOME; ls 2 * 3{Q}")),
+        "ls ~/*": ("refused", bash("ls ~/*")),
         "huge harmless command": ("allowed", bash("echo " + "a " * 200000)),
         "crash: malformed JSON naming the folder": ("refused", raw(f"cat {TILDE}/x", b'"')),
         "crash: malformed JSON naming nothing": ("allowed", raw("ls", b'"')),
@@ -137,64 +159,15 @@ def main():
         "a comment": ("allowed", bash("ls # not $ref:hooks/a")),
         "malformed JSON naming one": ("allowed", raw("git show $ref:hooks/a", b'"')),
     }
-    transcript = Path(tempfile.mkdtemp()) / "t.jsonl"
-    transcript.write_text(json.dumps({"type": "user", "message": {"content": "update the plugin"}}) + "\n")
-
-    def stop(reply):
-        return {"hook_event_name": "Stop", "transcript_path": str(transcript), "last_assistant_message": reply}
-
-    handoff = {
-        "another computer no tool reaches": ("allowed", stop("집 컴퓨터는 이 세션의 도구가 닿지 않는 다른 컴퓨터입니다. 그 컴퓨터에서 플러그인을 업데이트하고 `/reload-plugins`를 실행해 주세요.")),
-        "another machine with no reachable session": ("allowed", stop("그 맥에는 제가 닿을 세션이 없습니다. 그 맥에서 `claude plugin update teamwork` 후 `/reload-plugins`를 실행해 주세요.")),
-        "a yes-or-no question naming a file": ("allowed", stop("`reply-handoff.py`가 이 경우를 막지 않도록 고쳐도 될까요?")),
-        "leave asked to land through a review": ("allowed", stop("작업자를 띄워, 심사를 거쳐 `main`에 반영할까요?")),
-        "leave asked in a -ㄹ까요 question": ("allowed", stop("`reply-handoff.py`가 입력을 통과시키도록 고칠까요?")),
-        "leave asked after a quoted run word": ("allowed", stop("\"전체 검사는 두 개까지 실행한다\"는 제안을 `teamwork-manager`에게 전달할까요?")),
-        "an offer to run it": ("allowed", stop("`count.py`를 제가 실행해 드릴까요?")),
-        "the owner asked to try it": ("refused", stop("`count.py`를 직접 실행해 보실까요?")),
-        "the owner asked to run it": ("refused", stop("`count.py`를 실행해 주실까요?")),
-        "a suggestion to the owner": ("refused", stop("`count.py`를 실행해 보면 어떨까요?")),
-        "the owner's run, then the session's check": ("refused", stop("`count.py`를 실행해 주시면 확인할까요?")),
-        "the owner's run as a condition": ("refused", stop("`count.py`를 터미널에서 돌리면 제가 확인할까요?")),
-        "a request quoted as an example": ("allowed", stop("\"실행해 주세요\"처럼 `a.py`를 넘기는 말은 계속 막겠습니다.")),
-        "a bare quoted request": ("refused", stop("\"`a.py`를 실행해 주세요.\"")),
-        "curly quotes around a request": ("allowed", stop("“`a.py`를 실행해 주세요”라는 말은 막습니다.")),
-        "a quoted command with a request outside": ("refused", stop("\"`! gh auth login`\"을 입력해 주세요.")),
-        "a quoted word before a request": ("refused", stop("“로그인”을 마친 뒤 `a.py`를 실행해 주세요.")),
-        "a quoted request with a request to follow it": ("refused", stop("\"`a.py` 실행\"을 해 주세요.")),
-        "a quoted request after a lead-in": ("refused", stop("아래대로 하세요: \"`a.py`를 실행해 주세요.\"")),
-        "the owner asked in honorifics": ("refused", stop("`a.py`를 직접 실행하실까요?")),
-        "a hand-off after a leave question": ("refused", stop("`a.py`를 고칠까요? 그 전에 `a.py`를 실행해 주세요.")),
-        'a bare quoted request before a sentence': ('refused', stop('"`a.py`를 실행해 주세요." 그 뒤는 제가 확인하겠습니다.')),
-        'an English bare quoted request before a sentence': ('refused', stop('"Please run `a.py`." Then I will continue.')),
-        'a quoted request as the job left': ('refused', stop('남은 일은 "`gh auth login` 실행해 주세요" 하나입니다.')),
-        'a quoted request as a labelled to-do': ('refused', stop('소유자 할 일: "`gh auth login` 실행해 주세요" (1분)')),
-        'a quoted command as the next step': ('refused', stop('Next step: "run `gh auth login`" in a terminal.')),
-        'a quoted request with only a particle': ('refused', stop('"`a.py` 실행해 주세요"는 꼭 필요합니다')),
-        'the owner asked whether they can': ('refused', stop('`a.py`를 한번 돌려 줄 수 있을까요?')),
-        'a how-about to the owner': ('refused', stop('`a.py` 실행은 어떨까요?')),
-        'a should-not-we to the owner': ('refused', stop('`a.py`를 실행해야 하지 않을까요?')),
-        'the owner asked whether it is possible': ('refused', stop('터미널에서 `gh auth login` 실행 가능할까요?')),
-        "the owner's run before a leave question": ('refused', stop('`a.py`를 실행해 두면 제가 고칠까요?')),
-        'a to-do closed by a leave question': ('refused', stop('**필요한 조치**: `gh auth login` 실행 (완료 후 제가 이어서 고칠까요?)')),
-        'a request before a leave question': ('refused', stop('`a.py` 입력을 통과시키도록 확인 부탁드리고 고칠까요?')),
-        'a leave question in bold': ('allowed', stop('**`a.py`가 입력을 통과시키도록 고칠까요?**')),
-        'single curly quotes around a request': ('allowed', stop('‘`a.py`를 실행해 주세요’라는 말은 막습니다.')),
-        'quote marks inside a code span': ('refused', stop('`echo "`를 실행해 주세요 "라는 말')),
-        'a request to act like the quoted one': ('refused', stop('"`a.py`를 실행해 주세요"처럼 해 주세요.')),
-        'a bold leave question after a quoted word': ('allowed', stop('**"실행한다"는 제안을 `teamwork-manager`에게 전달할까요?**')),
-        "a report of what a run showed": ("allowed", stop("`count.py`를 고쳤습니다. 새 명령을 폴더에 실행해 보니, 합계가 표시됩니다.")),
-        "a request to try a command": ("refused", stop("`count.py`를 실행해 보세요.")),
-        "a command handoff with no refusal": ("refused", stop("터미널에서 `git push origin main`을 실행해 주세요.")),
-    }
-    replies = json.loads((Path(__file__).parent / "fixtures" / "handoff-replies.json").read_text(encoding="utf-8"))
-    handoff.update({f"a reply once blocked in error, {n}": ("allowed", stop(r)) for n, r in enumerate(replies, 1)})
     failed = 0
     said = run("refuse-downloads.py", bash("echo a; ls " + TILDE + "/b"))[1]
     named = "`~\u2215" + WORD + "\u2215b`" in said
     failed += not named
     print("PASS" if named else "FAIL", "refuse-downloads.py: a refusal names the word it took for a protected path")
-    for hook, cases in (("reply-handoff.py", handoff), ("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
+    way = "put its code or text in a file with the Write tool" in said
+    failed += not way
+    print("PASS" if way else "FAIL", "refuse-downloads.py: a refusal names a way out for a harmless call")
+    for hook, cases in (("refuse-downloads.py", downloads), ("kill-guard.py", kill), ("refuse-bsd-head.py", head), ("refuse-zsh-modifier.py", modifier)):
         for name, (want, data) in cases.items():
             got = run(hook, data)[0]
             failed += got != want

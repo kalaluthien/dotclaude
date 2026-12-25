@@ -13,11 +13,14 @@ usage: refuse-downloads.py < hook-input.json
          there loads that folder's project skills, agents, hooks and MCP servers before any hook can refuse
 """
 import fnmatch
+import io
 import json
+import keyword
 import os
 import re
 import shlex
 import sys
+import tokenize
 
 HOME = os.path.expanduser("~")
 SETTINGS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"), "settings.json")
@@ -32,6 +35,7 @@ HOME_HINT = re.compile(r"\bHOME\b(?!=)|home\(|homedir|expanduser|Path\.home")
 QUOTED = re.compile(r'("""|\'\'\')[\s\S]*?\1|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`')
 SHELL_QUOTE = re.compile(r"\bqx\W|%x\W")
 ARITHMETIC = re.compile(r"[\d)\]]\s+\*{1,2}\s+[\w(\[]|\w\s+\*{1,2}\s+[\d(\[]")
+PYTHON = re.compile(r"python\d*(?:\.\d+)?")
 SPLIT = re.compile(r"[\s'\"`(){},;|&<>=:]+")
 ASSIGNMENT = re.compile(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=([^\s;&|)]*)")
 BARE_CD = re.compile(r"(?:^|[\s;&|(])cd\s*(?=$|[;&|)])")
@@ -307,6 +311,37 @@ def data_words(kept):
     return {w for w in bare - quoted - shell if w and "/" not in w}
 
 
+def lone_stars(text):
+    """How many words of TEXT are a lone `*` or `**`."""
+    return sum(1 for word in SPLIT.split(text) if re.fullmatch(r"\*+", word))
+
+
+def python_arithmetic(command):
+    """How many lone stars COMMAND holds when each one multiplies or raises in the code of a `python -c`, else 0: Python's
+    own tokenizer must put the star after an operand. A star in a string, which a glob may take, is none. A backslash is
+    read as a space, so an escaped quote hides no star."""
+    found = 0
+    for chunk in parse(command)[0]:
+        try:
+            words = shlex.split(chunk)
+            at = next(i for i, w in enumerate(words) if PYTHON.fullmatch(os.path.basename(w)))
+            while words[at + 1].startswith("-") and not words[at + 1].endswith("c"):
+                at += 2 if words[at + 1] in ("-W", "-X") else 1  # these two take the next word as their value
+            code = words[at + 2] if words[at + 1].startswith("-") else ""
+            lines, last = code.split("\n"), None
+            for token in tokenize.generate_tokens(io.StringIO(code).readline):
+                if token.string in ("*", "**", "*=", "**=") and last and (
+                        tokenize.tok_name[last.type] in ("NUMBER", "STRING", "FSTRING_END") or last.string in (")", "]")
+                        or last.type == tokenize.NAME and not keyword.iskeyword(last.string)):
+                    row, column = token.start
+                    lines[row - 1] = lines[row - 1][:column] + token.string.replace("*", "+") + lines[row - 1][column + len(token.string):]
+                last = token
+            found += lone_stars(code.replace("\\", " ")) - lone_stars("\n".join(lines).replace("\\", " "))
+        except Exception:  # a crash would let the call run, so code this cannot read holds no arithmetic
+            continue
+    return found if found == lone_stars(command.replace("\\", " ")) else 0
+
+
 def scans(command, bases, protected):
     """The protected folder a recursive command in COMMAND reaches by scanning a folder above it, read from each base
     folder the command starts in or moves to, else None."""
@@ -498,11 +533,13 @@ def check_text(text, kept, command, cwd, protected):
     bases = moves + ([HOME] if HOME_HINT.search(command) else [])
     words = SPLIT.split(text)
     bare = QUOTED.sub(" ", text)
-    stars = sum(1 for word in words if re.fullmatch(r"\*+", word))
+    stars = lone_stars(text)
     # a lone `*` or `**` is arithmetic, not a glob of the home folder, only outside every quote, between two operands one
     # of which is a number or a bracket, and in a call with no unpaired quote or `qx` or `%x` string
-    arithmetic = (stars == len(ARITHMETIC.findall(bare)) == sum(1 for w in SPLIT.split(bare) if re.fullmatch(r"\*+", w))
+    arithmetic = (stars == len(ARITHMETIC.findall(bare)) == lone_stars(bare)
                   and not re.search(r"[\"'`]", bare) and not SHELL_QUOTE.search(bare))
+    # or when each one in the call is an operator of the code a `python -c` runs
+    arithmetic = arithmetic or 0 < stars <= python_arithmetic(command)
     data = data_words(kept)
     for word in words:
         if word in data:
@@ -601,7 +638,8 @@ def judge(event):
         if not hit:
             return 0
         word = f" through the word `{shown(TAKEN[0])}`" if TAKEN else ""
-        reason = f"this call reaches {named(hit)}, a protected folder{word}: name a path outside it, and scan no folder above it"
+        reason = f"this call reaches {named(hit)}, a protected folder{word}: name a path outside it, and scan no folder above it; " \
+                 "if the call means neither, put its code or text in a file with the Write tool and name that file"
     print(f"refuse-downloads: {reason}. {PROTECTED_NOTE} Claude never reads, lists, changes or works in it.", file=sys.stderr)
     return 2
 
