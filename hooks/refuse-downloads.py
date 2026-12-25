@@ -325,12 +325,12 @@ def python_arithmetic(command):
             words = shlex.split(chunk)
             at = next(i for i, w in enumerate(words) if PYTHON.fullmatch(os.path.basename(w)))
             while words[at + 1].startswith("-") and not words[at + 1].endswith("c"):
-                at += 1
+                at += 2 if words[at + 1] in ("-W", "-X") else 1  # these two take the next word as their value
             code = words[at + 2] if words[at + 1].startswith("-") else ""
             lines, last = code.split("\n"), None
             for token in tokenize.generate_tokens(io.StringIO(code).readline):
                 if token.string in ("*", "**", "*=", "**=") and last and (
-                        last.type == tokenize.NUMBER or last.string in (")", "]")
+                        tokenize.tok_name[last.type] in ("NUMBER", "STRING", "FSTRING_END") or last.string in (")", "]")
                         or last.type == tokenize.NAME and not keyword.iskeyword(last.string)):
                     row, column = token.start
                     lines[row - 1] = lines[row - 1][:column] + token.string.replace("*", "+") + lines[row - 1][column + len(token.string):]
