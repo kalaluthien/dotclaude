@@ -48,8 +48,8 @@ CLOSED = re.compile(r"([가-힣])(습니|니)?다[\s.!:;,)]*$")
 # ending met so far.
 TOLD = re.compile(r"(?P<before>.*)돌려\s*보(?:지\s*않습니다|니,?(?P<shown>.*)(?:통과합|실패합|나옵)니다)\W*", re.S)
 # What such a sentence never holds beside the run, as it may hand a step over: a second clause after a comma, a condition
-# (면, 야) in any form, a share of the owner's, or another run, which the noun 입력 alone does not name.
-BESIDE = re.compile(r",|야|(?<![화반])면|몫|맡|(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + ")")
+# (면, 야, 뒤) in any form, a share of the owner's, or another run, which the noun 입력 alone does not name.
+BESIDE = re.compile(r",|야|(?<![화반])면|뒤|몫|맡|(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + ")")
 REFUSED = re.compile(r"denied|blocked|refused|not allowed|hook error|disabled|no such tool|requires approval|rejected|doesn't want to proceed|not permitted", re.I)
 INJECTED = re.compile(r"<(system-reminder|command-[\w-]+|task-notification|local-command-[\w-]+)>.*?</\1>", re.S)
 REASON = (

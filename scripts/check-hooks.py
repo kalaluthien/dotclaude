@@ -230,6 +230,7 @@ def main():
         "a condition with a particle in a run told": ("refused", stop("`check.py`를 돌려 보니 `make deploy`를 치면은 통과합니다.")),
         "a condition with a comma in a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login`을 하면, 통과합니다.")),
         "a request in the clause before a run told": ("refused", stop("`check.py`입니다. 창을 열어 주시고 돌려 보니 통과합니다.")),
+        "a step to come first in a run told": ("refused", stop("`check.py`를 돌려 보니 `gh auth login` 뒤에 통과합니다.")),
         "a must before a run told": ("refused", stop("`gh auth login`을 해야 되고 `check.py`는 돌려 보니 통과합니다.")),
         "a clause before a run told": ("refused", stop("`gh auth login`은 사용자 차례이고, `check.py`는 돌려 보니 통과합니다.")),
         "a share of the owner before a run told": ("refused", stop("`gh auth login`은 사용자 몫이고 `check.py`는 돌려 보니 통과합니다.")),
