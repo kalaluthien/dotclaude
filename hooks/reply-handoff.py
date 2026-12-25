@@ -45,7 +45,7 @@ LABEL = re.compile(r"(?:실행|입력|붙여\s*넣기)\s*[:!]")
 IMPERATIVE = re.compile(r"(?:어|아|려|라|줘|봐|해|요|시다|바람)[\s.!]*$")
 CLOSED = re.compile(r"([가-힣])(습니|니)?다[\s.!:;,)]*$")
 # The session's own run told in the present tense: what it showed, or that none is made.
-OWN_REPORT = re.compile(r"돌려\s*보(?:니(?=[\s,])|지\s*않습니다(?!\w))")
+OWN_REPORT = re.compile(r"돌려\s*보(?:니(?=[\s,])|지\s*않습니다)")
 # A step named after it: another run, which the noun 입력 alone does not name, a need or an advice.
 NEXT_STEP = re.compile(r"필요|터미널|직접|차례|좋습|낫습|(?!입력(?!\s*[하해할한]))(?:" + VERB.pattern + ")")
 REFUSED = re.compile(r"denied|blocked|refused|not allowed|hook error|disabled|no such tool|requires approval|rejected|doesn't want to proceed|not permitted", re.I)

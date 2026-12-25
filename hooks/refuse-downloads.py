@@ -12,7 +12,6 @@ usage: refuse-downloads.py < hook-input.json
          protected folder; `scripts/protect-folders.zsh` runs it before Claude Code starts, since a session started
          there loads that folder's project skills, agents, hooks and MCP servers before any hook can refuse
 """
-import ast
 import fnmatch
 import io
 import json
@@ -22,7 +21,6 @@ import re
 import shlex
 import sys
 import tokenize
-import warnings
 
 HOME = os.path.expanduser("~")
 SETTINGS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"), "settings.json")
@@ -319,22 +317,19 @@ def lone_stars(text):
 
 
 def python_arithmetic(command):
-    """How many lone stars of COMMAND multiply or raise in the code of a `python -c`: Python itself must parse the code,
-    and its tokenizer must put the star after an operand. A star in a string, which a glob may take, is none."""
+    """How many lone stars of COMMAND multiply or raise in the code of a `python -c`: Python's own tokenizer
+    must put the star after an operand. A star in a string, which a glob may take, is none."""
     found = 0
     for chunk in parse(command)[0]:
         try:
-            words = [] if isinstance(chunk, Body) else shlex.split(chunk)
+            words = shlex.split(chunk)
             at = next(i for i, w in enumerate(words) if PYTHON.fullmatch(os.path.basename(w)))
             while words[at + 1].startswith("-") and not words[at + 1].endswith("c"):
                 at += 1
             code = words[at + 2] if words[at + 1].startswith("-") else ""
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                ast.parse(code)
             lines, last = code.split("\n"), None
             for token in tokenize.generate_tokens(io.StringIO(code).readline):
-                if token.string in ("*", "**", "*=", "**=") and token.type == tokenize.OP and last and (
+                if token.string in ("*", "**", "*=", "**=") and last and (
                         last.type == tokenize.NUMBER or last.string in (")", "]")
                         or last.type == tokenize.NAME and not keyword.iskeyword(last.string)):
                     row, column = token.start
