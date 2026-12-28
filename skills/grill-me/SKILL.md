@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: Questions you on a plan, decision or idea, one open choice at a time, until every choice is settled.
+description: Questions you on a plan, decision or idea, a few open choices per round, until every choice is settled.
 disable-model-invocation: true
 argument-hint: "<plan, decision or idea to stress-test>"
 ---
@@ -31,7 +31,7 @@ After each answer, in either phase, revise the hypothesis space: drop what the a
 - an objection to a settled answer, yours after attacking it once with a counterexample, an edge case or a check that can fail, is its own question, its header tagged `[objection]` in the user's language;
 - an answer that is itself a question is answered with facts, never recorded as a decision.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
+Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), look it up yourself when a handful of tool calls will do, and use a sub-agent only for a wide, independent search; don't ask the user for anything you could look up yourself. Don't block on a sub-agent: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for its report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms a summary of the settled answers: each decision and its answer, no transcript of the rounds. When no one can answer (a non-interactive run), take each recommended option and say so in the summary.
 
