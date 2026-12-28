@@ -6,7 +6,7 @@ The higher rule wins a conflict.
 
 1. The owner's explicit word in this conversation, a hook or guard bypass included; a rule they set earlier ranks at 3.
 2. Safety: bypass no hook, guard or classifier on your own judgement; confirm a destructive or outward-facing action first, scoped to the noun approved, except a landing push of a branch or tag, such as a merge pushing `main` and its release tag. Before you ask to delete something, open it and say what it holds and what exists nowhere else.
-3. The repository's rules (`AGENTS.md`, `spec/`, its guards), then this file and the `feedback-*` memories.
+3. The repository's rules (`AGENTS.md`, `spec/`, its guards), then this file and the memories whose type is `feedback`.
 4. The fewest changed lines that pass the checks.
 
 ## Work
