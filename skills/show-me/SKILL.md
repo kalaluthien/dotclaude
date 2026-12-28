@@ -16,7 +16,7 @@ Use subagents as the user's request calls for, such as a side lookup or a slow c
 
 The ask typed after the skill name, with the chat so far, names the subject and its source, and the aim when it is not obvious. When neither names the subject or a source it needs, read nothing and ask the owner for the one thing missing, with its choices if any, then go on with the answer.
 
-Reply in the language of the ask, and let the drawing carry the detail: a drawing in the chat is followed by the answer in one sentence that names the finding and restates no values, and one line `Next: <what the reader can do next>`. A drawing in a file is followed by `DONE <full path of the HTML file>` first, then the same two lines, and no table, tree, diagram, HTML or file body. Either way, one short line may follow for anything you could not check.
+Reply in the language of the ask, and let the drawing carry the detail: a drawing in the chat is followed by the answer in one sentence that names the finding and restates no values, and one line `Next: <what the reader can do next>`. A drawing in a file is followed by `DONE <full path of the HTML file>` first, then the same two lines, and no table, tree, diagram, HTML or file body. Either way, when you could not check something, add one short line that says so.
 
 ## Steps
 
